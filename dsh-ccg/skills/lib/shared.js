@@ -1,5 +1,8 @@
 'use strict';
 
+const fs = require('fs');
+const path = require('path');
+
 /**
  * 验证工具共享库
  * 消灭 verify-* 脚本间的重复代码
@@ -92,7 +95,37 @@ function hasFatal(issues, fatalLevels) {
   return issues.some(i => fatalLevels.includes(i.severity));
 }
 
+// --- 子进程安全 ---
+
+// 只从 PATH 里的绝对路径目录解析程序，绝不查当前目录：Windows 上裸程序名会先在
+// cwd（被扫描的项目）里找，项目自带的 git.exe / pwsh.exe 会被执行。POSIX 上空或
+// 相对的 PATH 项也等于 cwd，同样跳过。Windows 只认 .exe/.com（.cmd/.bat 需要 shell）。
+function resolveExecutable(name, env) {
+  const isWin = process.platform === 'win32';
+  const exts = isWin ? ['.exe', '.com'] : [''];
+  const dirs = String((env || process.env).PATH || '').split(path.delimiter);
+  for (const raw of dirs) {
+    const dir = raw.trim().replace(/^"(.*)"$/, '$1');
+    if (!dir || !path.isAbsolute(dir)) continue;
+    for (const ext of exts) {
+      const candidate = path.join(dir, name + ext);
+      try {
+        if (!fs.statSync(candidate).isFile()) continue;
+        if (!isWin) fs.accessSync(candidate, fs.constants.X_OK);
+        return candidate;
+      } catch { /* 下一个 */ }
+    }
+  }
+  return null;
+}
+
+// 子进程环境：额外告诉 cmd.exe / Windows 不要在 cwd 里找程序。
+function childProcessEnv() {
+  return { ...process.env, NoDefaultCurrentDirectoryInExePath: '1' };
+}
+
 module.exports = {
   parseCliArgs, buildReport, reportHeader, reportIssues,
-  reportFooter, countBySeverity, hasFatal, SEP, DASH, ICONS
+  reportFooter, countBySeverity, hasFatal, SEP, DASH, ICONS,
+  resolveExecutable, childProcessEnv,
 };
