@@ -12,8 +12,8 @@ import { installSkills } from '../../utils/skill-manager'
 
 let home: string
 let exec: Mock<NonNullable<DoctorDependencies['exec']>>
-const hookFiles = ['task-utils.js', 'workflow-state.js', 'session-start.js', 'subagent-context.js', 'skill-router.js']
-const hookEvents = { UserPromptSubmit: ['workflow-state.js', 'skill-router.js'], SessionStart: ['session-start.js'], PreToolUse: ['subagent-context.js'] }
+const hookFiles = ['task-utils.js', 'workflow-state.js', 'session-start.js', 'subagent-context.js', 'skill-router.js', 'session-guards.js']
+const hookEvents = { UserPromptSubmit: ['workflow-state.js', 'skill-router.js'], SessionStart: ['session-start.js'], PreToolUse: ['subagent-context.js'], PostToolUseFailure: ['session-guards.js'] }
 function deps(extra: DoctorDependencies = {}): DoctorDependencies {
   return { home, nodeVersion: 'v22.22.2', platform: 'darwin', exec, ...extra }
 }
@@ -150,16 +150,30 @@ describe('CCG doctor inventory', () => {
     expect(JSON.stringify(malformed)).not.toContain('secret-token')
   })
 
-  it('requires all five named scripts and all four expected event handlers', async () => {
+  it('requires every named script and every expected event handler', async () => {
     await config()
     await claudeInstall()
     await fs.remove(join(home, '.claude', 'hooks', 'ccg', 'task-utils.js'))
     await fs.outputFile(join(home, '.claude', 'hooks', 'ccg', 'unrelated.js'), '// not a replacement')
     const report = await collectDoctorReport(deps())
-    expect(report.checks.find(c => c.id === 'claude.hooks')).toMatchObject({ status: 'fail', detail: '4/5 scripts; missing: task-utils.js' })
+    expect(report.checks.find(c => c.id === 'claude.hooks')).toMatchObject({ status: 'fail', detail: '5/6 scripts; missing: task-utils.js' })
     await fs.outputJSON(join(home, '.claude', 'settings.json'), { hooks: { UserPromptSubmit: [{ hooks: [{ type: 'command', command: 'node /wrong/hooks/ccg/skill-router.js' }] }] } })
     const invalid = await collectDoctorReport(deps())
-    expect(invalid.checks.find(c => c.id === 'claude.hook-registration')).toMatchObject({ status: 'fail', detail: '0/4 handlers across 3 events in settings.json' })
+    expect(invalid.checks.find(c => c.id === 'claude.hook-registration')).toMatchObject({ status: 'fail', detail: '0/5 handlers across 4 events in settings.json' })
+  })
+
+  it('warns when CCG hook timeouts are still in milliseconds', async () => {
+    await config()
+    await claudeInstall()
+    const settingsPath = join(home, '.claude', 'settings.json')
+    const settings = await fs.readJSON(settingsPath)
+    settings.hooks.UserPromptSubmit[0].hooks[0].timeout = 10000
+    await fs.outputJSON(settingsPath, settings)
+    const report = await collectDoctorReport(deps())
+    expect(report.checks.find(c => c.id === 'claude.hook-registration')).toMatchObject({ status: 'warn', detail: expect.stringContaining('5/5 handlers across 4 events in settings.json; 1 with a timeout over 600s') })
+    settings.hooks.UserPromptSubmit[0].hooks[0].timeout = 10
+    await fs.outputJSON(settingsPath, settings)
+    expect((await collectDoctorReport(deps())).checks.find(c => c.id === 'claude.hook-registration')?.status).toBe('pass')
   })
 
   it('outputs standalone JSON without ANSI or secrets and sets nonzero failure exit code', async () => {

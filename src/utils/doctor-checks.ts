@@ -38,12 +38,16 @@ export interface DoctorDependencies {
   skillPaths?: Partial<Record<'claude' | 'codex', SkillManagerOptions>>
 }
 type RecordValue = Record<string, unknown>
-const HOOK_FILES = ['task-utils.js', 'workflow-state.js', 'session-start.js', 'subagent-context.js', 'skill-router.js']
+const HOOK_FILES = ['task-utils.js', 'workflow-state.js', 'session-start.js', 'subagent-context.js', 'skill-router.js', 'session-guards.js']
 const HOOK_EVENTS: Record<string, string[]> = {
   UserPromptSubmit: ['workflow-state.js', 'skill-router.js'],
   SessionStart: ['session-start.js'],
   PreToolUse: ['subagent-context.js'],
+  PostToolUseFailure: ['session-guards.js'],
 }
+const HOOK_HANDLER_COUNT = Object.values(HOOK_EVENTS).flat().length
+/** Claude Code hook timeouts are seconds; CCG < 3.8 wrote milliseconds (10000 = ~2.8 h). */
+const MAX_SANE_HOOK_TIMEOUT_SEC = 600
 const BACKENDS: Record<string, { label: string, commands: string[], windows: string[] }> = {
   codex: { label: 'Codex CLI', commands: ['codex'], windows: ['codex.cmd', 'codex.exe'] },
   gemini: { label: 'Gemini CLI', commands: ['gemini'], windows: ['gemini.cmd'] },
@@ -159,15 +163,18 @@ async function modeChecks(installDir: string, codexDir: string, hasNativeSkills:
 }
 
 function normalized(command: string): string { return command.replaceAll('\\', '/') }
-function registeredCommands(settings: RecordValue, event: string): string[] {
+function registeredHandlers(settings: RecordValue, event: string): RecordValue[] {
   const entries = record(settings.hooks)[event]
   if (!Array.isArray(entries)) return []
   return entries.flatMap((entry) => {
     const handlers = record(entry).hooks
     return Array.isArray(handlers)
-      ? handlers.filter(h => record(h).type === 'command' && typeof record(h).command === 'string').map(h => String(record(h).command))
+      ? handlers.map(record).filter(h => h.type === 'command' && typeof h.command === 'string')
       : []
   })
+}
+function registeredCommands(settings: RecordValue, event: string): string[] {
+  return registeredHandlers(settings, event).map(h => String(h.command))
 }
 function references(command: string, path: string): boolean {
   const value = normalized(command)
@@ -185,11 +192,16 @@ async function claudeChecks(installDir: string, commandFiles: string[]): Promise
   const missing = HOOK_FILES.filter(f => !hookFiles.includes(f))
   const settings = await readText(join(installDir, 'settings.json'))
   let registered = 0
+  let staleTimeouts = 0
   try {
     const json = record(JSON.parse(settings || '{}'))
-    for (const [event, handlers] of Object.entries(HOOK_EVENTS)) {
-      const commands = registeredCommands(json, event)
-      registered += handlers.filter(name => commands.some(cmd => references(cmd, join(hookDir, name)))).length
+    for (const [event, names] of Object.entries(HOOK_EVENTS)) {
+      const handlers = registeredHandlers(json, event)
+      for (const name of names) {
+        const matches = handlers.filter(h => references(String(h.command), join(hookDir, name)))
+        if (matches.length > 0) registered++
+        if (matches.some(h => typeof h.timeout === 'number' && h.timeout > MAX_SANE_HOOK_TIMEOUT_SEC)) staleTimeouts++
+      }
     }
   }
   catch { /* Report broken registration without echoing settings or errors. */ }
@@ -197,8 +209,8 @@ async function claudeChecks(installDir: string, commandFiles: string[]): Promise
   const hasEngineCommand = await fs.pathExists(join(installDir, 'commands', 'ccg.md'))
   return [
     check('claude.commands', 'Commands', commandFiles.length > 0 || hasEngineCommand ? 'pass' : 'fail', `${commandFiles.length} workflow commands${hasEngineCommand ? ', engine entry installed' : ''}`),
-    check('claude.hooks', 'Hooks', missing.length === 0 ? 'pass' : 'fail', `${5 - missing.length}/5 scripts${missing.length ? `; missing: ${missing.join(', ')}` : ''}`),
-    check('claude.hook-registration', 'Hook registration', registered === 4 ? 'pass' : 'fail', `${registered}/4 handlers across 3 events in settings.json`),
+    check('claude.hooks', 'Hooks', missing.length === 0 ? 'pass' : 'fail', `${HOOK_FILES.length - missing.length}/${HOOK_FILES.length} scripts${missing.length ? `; missing: ${missing.join(', ')}` : ''}`),
+    check('claude.hook-registration', 'Hook registration', registered < HOOK_HANDLER_COUNT ? 'fail' : staleTimeouts > 0 ? 'warn' : 'pass', `${registered}/${HOOK_HANDLER_COUNT} handlers across ${Object.keys(HOOK_EVENTS).length} events in settings.json${staleTimeouts > 0 ? `; ${staleTimeouts} with a timeout over ${MAX_SANE_HOOK_TIMEOUT_SEC}s (milliseconds from an older CCG; run ccg update)` : ''}`),
     check('claude.rules', 'Rules', rules.length >= 2 ? 'pass' : 'warn', `${rules.length} CCG rules installed`),
   ]
 }
