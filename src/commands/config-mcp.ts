@@ -31,7 +31,7 @@ export async function configMcp(): Promise<void> {
   console.log()
 
   const { action } = await inquirer.prompt([{
-    type: 'list',
+    type: 'select',
     name: 'action',
     message: '选择操作',
     choices: [
@@ -65,7 +65,7 @@ async function handleCodeRetrieval(): Promise<void> {
   console.log()
 
   const { tool } = await inquirer.prompt([{
-    type: 'list',
+    type: 'select',
     name: 'tool',
     message: '选择代码检索工具',
     choices: [

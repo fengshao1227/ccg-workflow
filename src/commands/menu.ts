@@ -159,7 +159,7 @@ export async function showMainMenu(): Promise<void> {
     })
 
     const { action } = await inquirer.prompt([{
-      type: 'list',
+      type: 'select',
       name: 'action',
       message: i18n.t('menu:title'),
       pageSize: 20,
@@ -350,7 +350,7 @@ async function configApi(): Promise<void> {
   }
 
   const { apiProvider } = await inquirer.prompt([{
-    type: 'list',
+    type: 'select',
     name: 'apiProvider',
     message: i18n.t('menu:api.providerPrompt'),
     choices: [
@@ -366,7 +366,7 @@ async function configApi(): Promise<void> {
   // ANTHROPIC_* writing below never runs for this choice.
   if (apiProvider === 'gemini-cli') {
     const { action } = await inquirer.prompt([{
-      type: 'list',
+      type: 'select',
       name: 'action',
       message: i18n.t('init:api.geminiCliActionPrompt'),
       choices: [
@@ -549,7 +549,7 @@ async function configModelRouting(): Promise<void> {
 
   // Frontend model selection
   const { selectedFrontend } = await inquirer.prompt([{
-    type: 'list',
+    type: 'select',
     name: 'selectedFrontend',
     message: i18n.t('init:model.selectFrontend'),
     choices: [
@@ -566,7 +566,7 @@ async function configModelRouting(): Promise<void> {
 
   // Backend model selection
   const { selectedBackend } = await inquirer.prompt([{
-    type: 'list',
+    type: 'select',
     name: 'selectedBackend',
     message: i18n.t('init:model.selectBackend'),
     choices: [
@@ -585,7 +585,7 @@ async function configModelRouting(): Promise<void> {
   let geminiModel = currentGeminiModel
   if (selectedFrontend === 'gemini' || selectedBackend === 'gemini') {
     const { selectedGeminiModel } = await inquirer.prompt([{
-      type: 'list',
+      type: 'select',
       name: 'selectedGeminiModel',
       message: i18n.t('init:model.selectGeminiModel'),
       choices: [
@@ -614,7 +614,7 @@ async function configModelRouting(): Promise<void> {
   let grokModel = currentGrokModel
   if (selectedFrontend === 'grok' || selectedBackend === 'grok') {
     const { selectedGrokModel } = await inquirer.prompt([{
-      type: 'list',
+      type: 'select',
       name: 'selectedGrokModel',
       message: i18n.t('init:model.selectGrokModel'),
       choices: [
@@ -713,7 +713,7 @@ async function configOutputStyle(): Promise<void> {
   console.log()
 
   const { style } = await inquirer.prompt([{
-    type: 'list',
+    type: 'select',
     name: 'style',
     message: i18n.t('menu:style.selectStyle'),
     choices: OUTPUT_STYLES.map(s => ({
@@ -803,7 +803,7 @@ async function handleDshPlugin(): Promise<void> {
   console.log()
 
   const { action } = await inquirer.prompt([{
-    type: 'list',
+    type: 'select',
     name: 'action',
     message: isZh ? '选择操作' : 'Select action',
     choices: [
@@ -864,7 +864,7 @@ async function handleCodexMode(): Promise<void> {
   console.log()
 
   const { action } = await inquirer.prompt([{
-    type: 'list',
+    type: 'select',
     name: 'action',
     message: isZh ? '选择操作' : 'Select action',
     choices: [
@@ -989,7 +989,7 @@ async function handleInstallClaude(): Promise<void> {
   const isLinux = process.platform === 'linux'
 
   const { method } = await inquirer.prompt([{
-    type: 'list',
+    type: 'select',
     name: 'method',
     message: i18n.t('menu:claude.selectMethod'),
     choices: [
@@ -1151,7 +1151,7 @@ async function handleTools(): Promise<void> {
   console.log()
 
   const { tool } = await inquirer.prompt([{
-    type: 'list',
+    type: 'select',
     name: 'tool',
     message: i18n.t('menu:tools.title'),
     choices: [
@@ -1193,7 +1193,7 @@ async function handleCCometixLine(): Promise<void> {
   console.log()
 
   const { action } = await inquirer.prompt([{
-    type: 'list',
+    type: 'select',
     name: 'action',
     message: i18n.t('menu:tools.cclineAction'),
     choices: [
