@@ -18,6 +18,8 @@ import { init } from './init'
 import { update } from './update'
 import { manageSkillsMenu } from './skills'
 import { doctor } from './doctor'
+import { backupMenu } from './backup'
+import { snapshotSafe } from '../utils/backup'
 import { promptOpencodeModel } from '../utils/model-selection'
 import { isWindows } from '../utils/platform'
 
@@ -130,6 +132,18 @@ function groupSep(label: string): InstanceType<typeof inquirer.Separator> {
 // Main Menu
 // ═══════════════════════════════════════════════════════
 
+const MENU_SNAPSHOT_REASONS: Record<string, string> = {
+  '3': 'menu-mcp',
+  '4': 'menu-api',
+  '5': 'menu-output-style',
+  '6': 'menu-model-routing',
+  'X': 'menu-codex-mode',
+  'D': 'menu-dsh',
+  'T': 'menu-tools',
+  'S': 'menu-skills',
+  '-': 'menu-uninstall',
+}
+
 export async function showMainMenu(): Promise<void> {
   while (true) {
     // Read config for status display
@@ -181,6 +195,7 @@ export async function showMainMenu(): Promise<void> {
         groupSep('CCG'),
         item('S', isZh ? 'Skills 管理' : 'Manage Skills', isZh ? '按需安装、更新与移除技能' : 'Select, update and remove skills'),
         item('V', isZh ? '环境诊断' : 'Doctor', isZh ? '检查安装模式、模型路由与技能' : 'Check modes, routing and skills'),
+        item('B', i18n.t('backup:menuLabel'), i18n.t('backup:menuDesc')),
         item('H', i18n.t('menu:options.help'), isZh ? '查看全部斜杠命令' : 'View all slash commands'),
         item('-', i18n.t('menu:options.uninstall'), isZh ? '移除 CCG 配置' : 'Remove CCG config'),
 
@@ -188,6 +203,10 @@ export async function showMainMenu(): Promise<void> {
         { name: `  ${ansis.red('Q.')} ${i18n.t('menu:options.exit')}`, value: 'Q' },
       ],
     }])
+
+    // Actions that write user config get a backup first (init/update take their own)
+    const snapshotReason = MENU_SNAPSHOT_REASONS[action]
+    if (snapshotReason) await snapshotSafe(snapshotReason)
 
     switch (action) {
       case '1':
@@ -231,6 +250,9 @@ export async function showMainMenu(): Promise<void> {
         break
       case 'V':
         await doctor()
+        break
+      case 'B':
+        await backupMenu()
         break
       case 'Q':
         console.log()

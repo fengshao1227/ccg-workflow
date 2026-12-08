@@ -10,6 +10,7 @@ import { join } from 'pathe'
 import { checkForUpdates, compareVersions } from '../utils/version'
 import { showBinaryDownloadWarning, verifyBinary } from '../utils/installer'
 import { readCcgConfig, writeCcgConfig } from '../utils/config'
+import { snapshotSafe } from '../utils/backup'
 import { migrateToV1_4_0, needsMigration } from '../utils/migration'
 import { i18n } from '../i18n'
 
@@ -279,6 +280,9 @@ async function performUpdate(fromVersion: string, toVersion: string, isNewVersio
     console.log(ansis.red(`${i18n.t('common:error')}: ${error}`))
     return
   }
+
+  // Back up the user config files before the first write (warns, never aborts)
+  await snapshotSafe('update')
 
   // Step 2: Auto-migrate from old directory structure (if needed)
   if (await needsMigration()) {
