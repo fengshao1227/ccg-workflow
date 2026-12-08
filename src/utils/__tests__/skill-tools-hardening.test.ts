@@ -108,7 +108,9 @@ describe('verify-quality: cmd/bat and PowerShell comments', () => {
     expect(m.metrics.code_lines).toBe(6)
   })
 
-  it.skipIf(isWin)('never runs a pwsh planted in the scanned project, even with "." on PATH', () => {
+  // Where a real PowerShell exists (GitHub's ubuntu runners) the checker starts it,
+  // and pwsh cold start alone can exceed vitest's 5 s default.
+  it.skipIf(isWin)('never runs a pwsh planted in the scanned project, even with "." on PATH', { timeout: 60_000 }, () => {
     const scan = writeScan({ 'a.ps1': '# c\n$a = 1\n' })
     const marker = join(scan, 'hijacked')
     fs.writeFileSync(join(scan, 'pwsh'), `#!/bin/sh\necho x > "${marker}"\n`, { mode: 0o755 })
@@ -118,7 +120,7 @@ describe('verify-quality: cmd/bat and PowerShell comments', () => {
     expect(fs.existsSync(marker)).toBe(false)
   })
 
-  it.skipIf(!hasPowerShell)('PowerShell tokenizer classifies all files in one call, without acting on using/DSC statements', () => {
+  it.skipIf(!hasPowerShell)('PowerShell tokenizer classifies all files in one call, without acting on using/DSC statements', { timeout: 60_000 }, () => {
     const scan = writeScan({
       'a.ps1': PS_SAMPLE,
       'b.psm1': 'using module ./nope.psm1\nusing assembly ./nope.dll\n# note\nConfiguration C { Import-DscResource -ModuleName Nope }\n',
