@@ -1,4 +1,5 @@
 import fs from 'fs-extra'
+import { join } from 'pathe'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { home } = await vi.hoisted(async () => {
@@ -18,8 +19,10 @@ vi.mock('../menu', () => ({ showMainMenu: vi.fn(async () => {}) }))
 const { runCli } = await import('../../cli-setup')
 const { update } = await import('../update')
 const { showMainMenu } = await import('../menu')
+const { listBackups, snapshot } = await import('../../utils/backup')
 
 const ccg = (...args: string[]) => runCli(['node', 'ccg', ...args])
+const settings = join(home, '.claude', 'settings.json')
 let errors: string[]
 let logs: string[]
 const stdinTTY = Object.getOwnPropertyDescriptor(process.stdin, 'isTTY')
@@ -83,5 +86,49 @@ describe('command registration', () => {
     expect(process.exitCode).toBe(1)
     expect(errors[0]).toContain('Unknown option `--bogus`')
     expect(errors[1]).toContain('ccg --help')
+  })
+})
+
+describe('ccg backup', () => {
+  beforeEach(async () => {
+    await fs.outputFile(settings, '{"env":{"TOKEN":"secret-original"}}')
+    await snapshot('init')
+    await fs.writeFile(settings, '{"env":{"TOKEN":"secret-changed"}}')
+  })
+
+  it('lists backups as JSON', async () => {
+    await ccg('backup', 'list', '--json')
+    const parsed = JSON.parse(logs.join('\n'))
+    expect(parsed.backups).toHaveLength(1)
+    expect(parsed.backups[0]).toMatchObject({ reason: 'init', files: 1 })
+  })
+
+  it('never prompts without a TTY: fails unless --yes', async () => {
+    setTTY(false)
+    await ccg('backup', 'restore', 'latest')
+    expect(process.exitCode).toBe(1)
+    expect(await fs.readFile(settings, 'utf-8')).toContain('secret-changed')
+
+    process.exitCode = undefined
+    await ccg('backup', 'restore', 'latest', '--yes')
+    expect(process.exitCode).toBeUndefined()
+    expect(await fs.readFile(settings, 'utf-8')).toContain('secret-original')
+    expect([...logs, ...errors].join('\n')).not.toContain('secret-')
+  })
+
+  it('prunes with --keep and validates it', async () => {
+    await ccg('backup', 'prune', '--keep', '0')
+    expect(await listBackups()).toHaveLength(0)
+    await ccg('backup', 'prune', '--keep', 'abc')
+    expect(process.exitCode).toBe(1)
+  })
+
+  it('snapshots before ccg uninstall and keeps the backups it just made', async () => {
+    await fs.outputFile(join(home, '.claude', '.ccg', 'config.toml'), '[general]\n')
+    await ccg('uninstall')
+    expect(await fs.pathExists(join(home, '.claude', '.ccg', 'config.toml'))).toBe(false)
+    const reasons = (await listBackups()).map(b => b.reason)
+    expect(reasons[0]).toBe('uninstall')
+    expect(reasons).toContain('init')
   })
 })

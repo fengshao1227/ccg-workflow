@@ -1318,7 +1318,11 @@ export async function uninstallWorkflows(installDir: string, options?: { preserv
   // Remove .ccg config directory (engine, prompts, strategies all live here)
   if (await fs.pathExists(ccgConfigDir)) {
     try {
-      await fs.remove(ccgConfigDir)
+      // Keep .ccg/backups: it holds the snapshot taken right before this uninstall.
+      for (const name of await fs.readdir(ccgConfigDir)) {
+        if (name !== 'backups') await fs.remove(join(ccgConfigDir, name))
+      }
+      if ((await fs.readdir(ccgConfigDir)).length === 0) await fs.remove(ccgConfigDir)
       result.removedPrompts.push('ALL_PROMPTS_AND_CONFIGS')
     }
     catch (error) {

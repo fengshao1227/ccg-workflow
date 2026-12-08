@@ -5,6 +5,7 @@ import ansis from 'ansis'
 import { version } from '../package.json'
 import { homedir } from 'node:os'
 import { join } from 'pathe'
+import { backupCommand } from './commands/backup'
 import { configMcp } from './commands/config-mcp'
 import { doctor, status } from './commands/doctor'
 import { diagnoseMcp, fixMcp } from './commands/diagnose-mcp'
@@ -13,6 +14,7 @@ import { showMainMenu } from './commands/menu'
 import { registerSkillCommands } from './commands/skills'
 import { update } from './commands/update'
 import { i18n, initI18n } from './i18n'
+import { snapshotSafe } from './utils/backup'
 import { readCcgConfig } from './utils/config'
 import { installCodexMode, uninstallCodexMode, uninstallWorkflows } from './utils/installer'
 import { findDshProfiles, installDshPlugin, uninstallDshPlugin } from './utils/installer-dsh'
@@ -29,6 +31,7 @@ function customizeHelp(sections: any[]): any[] {
       `  ${ansis.cyan('ccg')}              ${i18n.t('cli:help.commandDescriptions.showMenu')}`,
       `  ${ansis.cyan('ccg init')} | ${ansis.cyan('i')}     ${i18n.t('cli:help.commandDescriptions.initConfig')}`,
       `  ${ansis.cyan('ccg update')}       ${i18n.t('cli:help.commandDescriptions.update')}`,
+      `  ${ansis.cyan('ccg backup')}       ${i18n.t('cli:help.commandDescriptions.backup')}`,
       `  ${ansis.cyan('ccg config mcp')}   ${i18n.t('cli:help.commandDescriptions.configMcp')}`,
       `  ${ansis.cyan('ccg diagnose-mcp')} ${i18n.t('cli:help.commandDescriptions.diagnoseMcp')}`,
       `  ${ansis.cyan('ccg fix-mcp')}      ${i18n.t('cli:help.commandDescriptions.fixMcp')}`,
@@ -141,6 +144,17 @@ export async function setupCommands(cli: CAC): Promise<void> {
       await update()
     })
 
+  // Backups of the user config files CCG modifies
+  cli
+    .command('backup [action] [target]', i18n.t('cli:help.commandDescriptions.backup'))
+    .option('--json', 'Print the backup list as JSON')
+    .option('--yes, -y', 'Restore without asking (required when stdin is not a TTY)')
+    .option('--keep <n>', 'prune: how many of the newest backups to keep (default 20)')
+    .action(async (action: string | undefined, target: string | undefined, options: { json?: boolean, yes?: boolean, keep?: string | number }) => {
+      const code = await backupCommand(action ?? 'list', target, options)
+      if (code !== 0) process.exitCode = code
+    })
+
   // Diagnose MCP command
   cli
     .command('diagnose-mcp', i18n.t('cli:help.commandDescriptions.diagnoseMcp'))
@@ -184,6 +198,7 @@ export async function setupCommands(cli: CAC): Promise<void> {
     .command('codex-mode <action>', 'Install or uninstall Codex-Led mode (non-interactive)')
     .action(async (action: string) => {
       if (action === 'install') {
+        await snapshotSafe('codex-mode-install')
         const result = await installCodexMode()
         if (result.success) {
           console.log(ansis.green('✓ Codex mode installed'))
@@ -195,6 +210,7 @@ export async function setupCommands(cli: CAC): Promise<void> {
         }
       }
       else if (action === 'uninstall') {
+        await snapshotSafe('codex-mode-uninstall')
         const result = await uninstallCodexMode()
         if (result.success) {
           console.log(ansis.green('✓ Codex mode uninstalled'))
@@ -236,6 +252,7 @@ export async function setupCommands(cli: CAC): Promise<void> {
       }
 
       if (action === 'install' || action === 'uninstall') {
+        await snapshotSafe(`dsh-${action}`)
         const result = action === 'install'
           ? await installDshPlugin({ profiles })
           : await uninstallDshPlugin()
@@ -265,6 +282,7 @@ export async function setupCommands(cli: CAC): Promise<void> {
     .command('uninstall', 'Uninstall CCG workflows from ~/.claude/ (non-interactive)')
     .action(async () => {
       const installDir = join(homedir(), '.claude')
+      await snapshotSafe('uninstall')
       const result = await uninstallWorkflows(installDir)
       if (result.success) {
         console.log(ansis.green('✓ CCG uninstalled'))

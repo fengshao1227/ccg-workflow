@@ -9,6 +9,7 @@ import { i18n, initI18n } from '../i18n'
 import { createDefaultConfig, ensureCcgDir, getCcgDir, readCcgConfig, writeCcgConfig } from '../utils/config'
 import { configureGeminiCliApi, configureSponsorForCodex, getAllCommandIds, getCoreCommandIds, getSponsor, installAceTool, installAceToolRs, installContextWeaver, installFastContext, installMcpServer, installWorkflows, promptSponsorInit, showBinaryDownloadWarning, sponsorInquirerChoices, syncMcpToCodex, syncMcpToGemini, writeFastContextPrompt } from '../utils/installer'
 import { isWindows } from '../utils/platform'
+import { snapshotSafe } from '../utils/backup'
 import { migrateToV1_4_0, needsMigration } from '../utils/migration'
 import { promptOpencodeModel } from '../utils/model-selection'
 import { PACKAGE_ROOT } from '../utils/installer-template'
@@ -1081,6 +1082,9 @@ export async function init(options: InitOptions = {}): Promise<void> {
     console.log(ansis.yellow('━'.repeat(50)))
     console.log()
   }
+
+  // Back up the user config files about to be rewritten (warns, never aborts)
+  await snapshotSafe('init')
 
   // Install
   const spinner = ora(i18n.t('init:installing')).start()
