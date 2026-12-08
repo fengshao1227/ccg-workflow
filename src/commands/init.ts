@@ -11,7 +11,9 @@ import { configureGeminiCliApi, configureSponsorForCodex, getAllCommandIds, getC
 import { isWindows } from '../utils/platform'
 import { snapshotSafe } from '../utils/backup'
 import { migrateToV1_4_0, needsMigration } from '../utils/migration'
-import { promptOpencodeModel } from '../utils/model-selection'
+import { promptRoutingModelOptions } from '../utils/model-selection'
+import type { RoutingModelFields } from '../utils/backend-models'
+import { pickModelFields, resolveBackendOptions } from '../utils/backend-models'
 import { PACKAGE_ROOT } from '../utils/installer-template'
 import { getSkillCatalog, installedNames, resolveSkillPaths, SKILL_MANIFEST_FILE } from '../utils/skill-manager'
 
@@ -232,10 +234,8 @@ export async function init(options: InitOptions = {}): Promise<void> {
   // Model routing configuration (user-selectable since v2.1.0)
   let frontendModels: ModelType[] = ['antigravity']
   let backendModels: ModelType[] = ['codex']
-  let geminiModel = 'gemini-3.1-pro-preview'
-  let grokModel = 'grok-4.5'
-  let kimiModel = ''
-  let opencodeModel = ''
+  // Per-backend model/effort (routing.models) + legacy *Model fields.
+  let modelRouting: RoutingModelFields = {}
   const mode: CollaborationMode = 'smart'
   let selectedWorkflows = getCoreCommandIds()
   let installMode: 'v3' | 'legacy' = 'v3'
@@ -246,10 +246,7 @@ export async function init(options: InitOptions = {}): Promise<void> {
     if (existingConfig?.routing) {
       frontendModels = existingConfig.routing.frontend?.models || ['antigravity']
       backendModels = existingConfig.routing.backend?.models || ['codex']
-      geminiModel = existingConfig.routing.geminiModel || 'gemini-3.1-pro-preview'
-      grokModel = existingConfig.routing.grokModel || 'grok-4.5'
-      kimiModel = existingConfig.routing.kimiModel || ''
-      opencodeModel = existingConfig.routing.opencodeModel || ''
+      modelRouting = pickModelFields(existingConfig.routing)
     }
     // Preserve install mode: if existing install has legacy commands, keep them
     if (existingConfig?.workflows?.installed) {
@@ -367,14 +364,7 @@ export async function init(options: InitOptions = {}): Promise<void> {
         frontendModels = [ef]
       if (eb)
         backendModels = [eb]
-      if (existingConfig.routing.geminiModel)
-        geminiModel = existingConfig.routing.geminiModel
-      if (existingConfig.routing.grokModel)
-        grokModel = existingConfig.routing.grokModel
-      if (existingConfig.routing.kimiModel)
-        kimiModel = existingConfig.routing.kimiModel
-      if (existingConfig.routing.opencodeModel)
-        opencodeModel = existingConfig.routing.opencodeModel
+      modelRouting = pickModelFields(existingConfig.routing)
     }
     if (existingConfig?.performance?.liteMode !== undefined) {
       liteMode = existingConfig.performance.liteMode
@@ -535,98 +525,14 @@ export async function init(options: InitOptions = {}): Promise<void> {
       frontendModels = [selectedFrontend]
       backendModels = [selectedBackend]
 
-      if (selectedFrontend === 'opencode' || selectedBackend === 'opencode') {
-        opencodeModel = await promptOpencodeModel(opencodeModel, language === 'zh-CN')
-      }
-
-      if (selectedFrontend === 'gemini' || selectedBackend === 'gemini') {
-        const { selectedGeminiModel } = await inquirer.prompt([{
-          type: 'select',
-          name: 'selectedGeminiModel',
-          message: i18n.t('init:model.selectGeminiModel'),
-          choices: [
-            { name: `gemini-3.1-pro-preview ${ansis.green(`(${i18n.t('init:model.recommended')})`)}`, value: 'gemini-3.1-pro-preview' },
-            { name: 'gemini-2.5-flash', value: 'gemini-2.5-flash' },
-            { name: `${i18n.t('init:model.custom')}`, value: 'custom' },
-          ],
-          default: geminiModel || 'gemini-3.1-pro-preview',
-        }])
-
-        if (selectedGeminiModel === 'custom') {
-          const { customModel } = await inquirer.prompt([{
-            type: 'input',
-            name: 'customModel',
-            message: i18n.t('init:model.enterCustomModel'),
-            default: geminiModel || '',
-            validate: (v: string) => v.trim() !== '' || i18n.t('init:model.enterCustomModel'),
-          }])
-          geminiModel = customModel.trim()
-        }
-        else {
-          geminiModel = selectedGeminiModel
-        }
-      }
-
       if (selectedFrontend === 'claude' && selectedBackend === 'claude') {
         console.log()
         console.log(ansis.cyan(`  ${i18n.t('init:model.pureCcNotice')}`))
         console.log()
       }
 
-      if (selectedFrontend === 'kimi' || selectedBackend === 'kimi') {
-        const { selectedKimiModel } = await inquirer.prompt([{
-          type: 'select',
-          name: 'selectedKimiModel',
-          message: i18n.t('init:model.selectKimiModel'),
-          choices: [
-            { name: `${i18n.t('init:model.kimiDefault')} ${ansis.green(`(${i18n.t('init:model.recommended')})`)}`, value: '' },
-            { name: `${i18n.t('init:model.custom')}`, value: 'custom' },
-          ],
-          default: kimiModel || '',
-        }])
-
-        if (selectedKimiModel === 'custom') {
-          const { customModel } = await inquirer.prompt([{
-            type: 'input',
-            name: 'customModel',
-            message: i18n.t('init:model.enterCustomModel'),
-            default: kimiModel || '',
-            validate: (v: string) => v.trim() !== '' || i18n.t('init:model.enterCustomModel'),
-          }])
-          kimiModel = customModel.trim()
-        }
-        else {
-          kimiModel = selectedKimiModel
-        }
-      }
-
-      if (selectedFrontend === 'grok' || selectedBackend === 'grok') {
-        const { selectedGrokModel } = await inquirer.prompt([{
-          type: 'select',
-          name: 'selectedGrokModel',
-          message: i18n.t('init:model.selectGrokModel'),
-          choices: [
-            { name: `grok-4.5 ${ansis.green(`(${i18n.t('init:model.recommended')})`)} ${ansis.gray('— 500k context')}`, value: 'grok-4.5' },
-            { name: `grok-composer-2.5-fast ${ansis.gray('— Cursor Composer, fast coding')}`, value: 'grok-composer-2.5-fast' },
-            { name: `${i18n.t('init:model.custom')}`, value: 'custom' },
-          ],
-          default: grokModel || 'grok-4.5',
-        }])
-
-        if (selectedGrokModel === 'custom') {
-          const { customModel } = await inquirer.prompt([{
-            type: 'input',
-            name: 'customModel',
-            message: i18n.t('init:model.enterCustomModel'),
-            default: grokModel || '',
-            validate: (v: string) => v.trim() !== '' || i18n.t('init:model.enterCustomModel'),
-          }])
-          grokModel = customModel.trim()
-        }
-        else {
-          grokModel = selectedGrokModel
-        }
-      }
+      // Model + reasoning effort for each chosen backend (CLI default = no flag).
+      await promptRoutingModelOptions(modelRouting, [selectedFrontend, selectedBackend], language === 'zh-CN')
       return 'next'
     }
 
@@ -927,17 +833,15 @@ export async function init(options: InitOptions = {}): Promise<void> {
       })()
       console.log(`  ${ansis.cyan(i18n.t('init:summary.apiProvider'))}  ${apiLabel}`)
       console.log(`  ${ansis.cyan(i18n.t('init:summary.modelRouting'))}  ${ansis.green(fmName)} (Frontend) + ${ansis.blue(bmName)} (Backend)`)
-      if (frontendModels[0] === 'gemini' || backendModels[0] === 'gemini') {
-        console.log(`  ${ansis.cyan(i18n.t('init:summary.geminiModel'))}   ${ansis.gray(geminiModel)}`)
-      }
-      if (frontendModels[0] === 'grok' || backendModels[0] === 'grok') {
-        console.log(`  ${ansis.cyan(i18n.t('init:summary.grokModel'))}   ${ansis.gray(grokModel)}`)
-      }
-      if ((frontendModels[0] === 'kimi' || backendModels[0] === 'kimi') && kimiModel) {
-        console.log(`  ${ansis.cyan(i18n.t('init:summary.kimiModel'))}   ${ansis.gray(kimiModel)}`)
-      }
-      if (frontendModels[0] === 'opencode' || backendModels[0] === 'opencode') {
-        console.log(`  ${ansis.cyan('OpenCode model:')} ${ansis.gray(opencodeModel || (language === 'zh-CN' ? 'OpenCode 默认' : 'OpenCode default'))}`)
+      const pureClaude = frontendModels[0] === 'claude' && backendModels[0] === 'claude'
+      for (const b of pureClaude ? [] : [...new Set([frontendModels[0], backendModels[0]])]) {
+        const o = resolveBackendOptions(modelRouting, b)
+        const parts = [o.model || (language === 'zh-CN' ? 'CLI 默认' : 'CLI default')]
+        if (o.effort)
+          parts.push(`effort ${o.effort}`)
+        if (o.reviewEffort)
+          parts.push(`review ${o.reviewEffort}`)
+        console.log(`  ${ansis.cyan(`${b}:`)} ${ansis.gray(parts.join(' · '))}`)
       }
       console.log(`  ${ansis.cyan(i18n.t('init:summary.commandCount'))}  ${ansis.yellow(workflowsCount.toString())}`)
       const mcpSummary = (() => {
@@ -1061,10 +965,7 @@ export async function init(options: InitOptions = {}): Promise<void> {
       strategy: 'parallel',
     },
     mode,
-    geminiModel,
-    grokModel,
-    kimiModel,
-    opencodeModel,
+    ...pickModelFields(modelRouting),
   }
 
   // Summary + confirmation handled by runSummaryStep() inside the state

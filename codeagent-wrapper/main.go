@@ -14,7 +14,7 @@ import (
 )
 
 const (
-	version               = "5.16.1"
+	version               = "5.17.0"
 	defaultWorkdir        = "."
 	defaultTimeout        = 7200 // seconds (2 hours)
 	defaultCoverageTarget = 90.0
@@ -199,15 +199,46 @@ func run() (exitCode int) {
 			progressFlag := false
 			var extras []string
 
-			// Check for gemini-model in parallel mode
-			geminiModelInParallel := false
 			withMCPInParallel := false
+			// Model flags apply to every task: --model/--effort/--review-effort
+			// (optionally backend-scoped) and the legacy --<backend>-model flags.
+			var parallelModelOpts ModelOptions
+			legacyModels := legacyModelsFromEnv()
+			parallelWorkDir := ""
+			sawStdinMarker := false
 
 			for i := 0; i < len(args); i++ {
 				arg := args[i]
+				if kind, value, next, ok, err := matchModelFlag(args, i); ok {
+					if err == nil {
+						err = parallelModelOpts.Set(kind, value)
+					}
+					if err != nil {
+						fmt.Fprintf(os.Stderr, "ERROR: %v\n", err)
+						return 1
+					}
+					i = next
+					continue
+				}
+				if backendKey, value, next, ok := matchLegacyModelFlag(args, i); ok {
+					if value != "" {
+						legacyModels[backendKey] = value
+					}
+					i = next
+					continue
+				}
 				switch {
 				case arg == "--parallel":
 					continue
+				case arg == "-" && !sawStdinMarker:
+					// Templates write `--parallel ... - "$WORKDIR"`; the task
+					// config is read from stdin regardless.
+					sawStdinMarker = true
+					continue
+				case sawStdinMarker && parallelWorkDir == "" && !strings.HasPrefix(arg, "-"):
+					// The positional after "-" is the default workdir for tasks
+					// without a `workdir:` line.
+					parallelWorkDir = arg
 				case arg == "--full-output":
 					fullOutput = true
 				case arg == "--lite", arg == "-L":
@@ -233,25 +264,9 @@ func run() (exitCode int) {
 				case arg == "--with-mcp":
 					withMCPInParallel = true
 					continue
-				case arg == "--gemini-model", arg == "--grok-model", arg == "--kimi-model", arg == "--opencode-model":
-					// Bare form carries its value in the next arg — consume it too,
-					// otherwise the value lands in extras and hard-fails the run.
-					geminiModelInParallel = true
-					if i+1 < len(args) && !strings.HasPrefix(args[i+1], "-") {
-						i++
-					}
-					continue
-				case strings.HasPrefix(arg, "--gemini-model="), strings.HasPrefix(arg, "--grok-model="), strings.HasPrefix(arg, "--kimi-model="), strings.HasPrefix(arg, "--opencode-model="):
-					geminiModelInParallel = true
-					continue
 				default:
 					extras = append(extras, arg)
 				}
-			}
-
-			// Warn about unsupported parameter
-			if geminiModelInParallel {
-				logWarn("--gemini-model/--grok-model parameters are not supported in parallel mode")
 			}
 
 			if len(extras) > 0 {
@@ -290,6 +305,12 @@ func run() (exitCode int) {
 				}
 				cfg.Tasks[i].Progress = progressFlag
 				cfg.Tasks[i].WithMCP = withMCPInParallel
+				if parallelWorkDir != "" && cfg.Tasks[i].WorkDir == defaultWorkdir {
+					cfg.Tasks[i].WorkDir = parallelWorkDir
+				}
+				applyLegacyModels(&cfg.Tasks[i], legacyModels)
+				// Review detection reads ROLE_FILE, so it runs before injection.
+				applyTaskModelSelection(&cfg.Tasks[i], parallelModelOpts, isReviewTask(cfg.Tasks[i].Task))
 				// Inject ROLE_FILE content if present
 				injectedTask, err := injectRoleFile(cfg.Tasks[i].Task)
 				if err != nil {
@@ -406,6 +427,7 @@ func run() (exitCode int) {
 
 	var taskText string
 	var piped bool
+	reviewTask := isReviewTask(cfg.Task)
 
 	if cfg.ExplicitStdin {
 		logInfo("Explicit stdin mode: reading task from stdin")
@@ -419,6 +441,7 @@ func run() (exitCode int) {
 			logError("Explicit stdin mode requires task input from stdin")
 			return 1
 		}
+		reviewTask = isReviewTask(taskText)
 		// Inject ROLE_FILE content if present
 		taskText, err = injectRoleFile(taskText)
 		if err != nil {
@@ -433,6 +456,7 @@ func run() (exitCode int) {
 		}
 		piped = pipedTask != ""
 		if piped {
+			reviewTask = isReviewTask(pipedTask)
 			// Inject ROLE_FILE content if present
 			taskText, err = injectRoleFile(pipedTask)
 			if err != nil {
@@ -457,6 +481,7 @@ func run() (exitCode int) {
 	if promptStdinPipe {
 		targetArg = ""
 	}
+	applyModelSelection(cfg, reviewTask)
 	codexArgs := buildCodexArgsFn(cfg, targetArg)
 
 	// Print startup information to stderr
@@ -503,18 +528,21 @@ func run() (exitCode int) {
 	logInfo(fmt.Sprintf("%s running...", cfg.Backend))
 
 	taskSpec := TaskSpec{
-		Task:          taskText,
-		WorkDir:       cfg.WorkDir,
-		Mode:          cfg.Mode,
-		SessionID:     cfg.SessionID,
-		UseStdin:      useStdin,
-		Progress:      cfg.Progress,
-		Backend:       cfg.Backend,
-		GeminiModel:   cfg.GeminiModel,
-		GrokModel:     cfg.GrokModel,
-		KimiModel:     cfg.KimiModel,
-		OpencodeModel: cfg.OpencodeModel,
-		WithMCP:       cfg.WithMCP,
+		Task:            taskText,
+		WorkDir:         cfg.WorkDir,
+		Mode:            cfg.Mode,
+		SessionID:       cfg.SessionID,
+		UseStdin:        useStdin,
+		Progress:        cfg.Progress,
+		Backend:         cfg.Backend,
+		GeminiModel:     cfg.GeminiModel,
+		GrokModel:       cfg.GrokModel,
+		KimiModel:       cfg.KimiModel,
+		OpencodeModel:   cfg.OpencodeModel,
+		Model:           cfg.Model,
+		Effort:          cfg.Effort,
+		SkipPermissions: cfg.SkipPermissions,
+		WithMCP:         cfg.WithMCP,
 	}
 
 	result := runTaskFn(taskSpec, false, cfg.Timeout)
@@ -604,12 +632,30 @@ Parallel mode examples:
 
 Options:
     --lite, -L            Lite mode: disable Web UI, faster response
-    --backend <name>      Select backend (codex, gemini, claude)
-    --gemini-model <name> Specify Gemini model (gemini backend only)
+    --backend <name>      Select backend (codex, claude, antigravity, gemini, grok, kimi, opencode)
+    --model [<backend>=]<id>
+                          Model for the backend (codex -m, claude --model, agy --model,
+                          grok -m, gemini -m, kimi -m, opencode -m). With a <backend>=
+                          prefix it applies only when that backend runs; repeatable.
+                          Examples: codex=gpt-6.2-sol, antigravity=gemini-4-carbon-high
+    --effort [<backend>=]<level>
+                          Reasoning effort (codex -c model_reasoning_effort, claude/agy
+                          --effort, grok --reasoning-effort, opencode --variant).
+                          gemini and kimi have no effort flag: ignored. Unknown levels
+                          are logged and dropped, never fatal.
+    --review-effort [<backend>=]<level>
+                          Effort used instead of --effort when the task loads a
+                          reviewer role (ROLE_FILE: .../reviewer.md)
+    --gemini-model <name> Gemini model (legacy; same as --model gemini=<name>)
                           Can also be set via GEMINI_MODEL environment variable
-                          CLI parameter takes precedence over environment variable
-                          Examples: gemini-2.5-flash, gemini-1.5-pro
+                          Examples: gemini-3.1-pro-preview, gemini-3.8-flash
+    --grok-model / --kimi-model / --opencode-model <name>
+                          Legacy per-backend model flags (GROK_MODEL / KIMI_MODEL /
+                          OPENCODE_MODEL env)
     --progress            Emit compact progress lines to stderr during execution
+
+    Parallel mode honours the same model flags; a task block may also set
+    "model:" and "effort:" lines, which win over the flags.
 
 Environment Variables:
     CODEX_TIMEOUT              Timeout in milliseconds (default: 7200000)
@@ -619,6 +665,9 @@ Environment Variables:
     CODEAGENT_LITE_MODE        Enable lite mode (true/false)
     CODEAGENT_BROWSER          Web UI browser: default opens the system browser, builtin opens none
     CODEAGENT_AGY_SETTINGS     Session settings file passed to agy as --settings (needs an agy that has it)
+    CODEAGENT_AGY_REQUIRE_APPROVAL  Do not pass --dangerously-skip-permissions to agy (default: false)
+    CODEAGENT_MODEL            Fallback model when no --model / legacy model flag is given
+    CODEAGENT_EFFORT           Fallback reasoning effort when no --effort is given
 
 Exit Codes:
     0    Success

@@ -15,6 +15,7 @@ const agyStreamSample = `{"event":"init","conversation_id":"602e61bb-d2a0","init
 
 func TestAntigravityBuildArgs_UsesStreamJSON(t *testing.T) {
 	t.Setenv("CODEAGENT_AGY_SETTINGS", "")
+	t.Setenv("CODEAGENT_AGY_REQUIRE_APPROVAL", "")
 	cfg := &Config{Mode: "new", WorkDir: "/tmp/project", Backend: "antigravity"}
 	args := buildAntigravityArgs(cfg, "do the task")
 
@@ -22,8 +23,10 @@ func TestAntigravityBuildArgs_UsesStreamJSON(t *testing.T) {
 	if !strings.Contains(joined, "--output-format stream-json") {
 		t.Fatalf("args missing stream-json output format: %v", args)
 	}
-	if strings.Contains(joined, "--dangerously-skip-permissions") {
-		t.Fatalf("args must not skip permissions by default: %v", args)
+	// 5.17.0: headless agy denies whatever Auto mode would ask about (#172),
+	// so the wrapper skips permissions by default like every other backend.
+	if !strings.Contains(joined, "--dangerously-skip-permissions") {
+		t.Fatalf("args must skip permissions by default: %v", args)
 	}
 	if strings.Contains(joined, "--settings") {
 		t.Fatalf("no --settings expected without CODEAGENT_AGY_SETTINGS: %v", args)

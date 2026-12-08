@@ -107,6 +107,13 @@ func buildClaudeArgs(cfg *Config, targetArg string) []string {
 	}
 	// Note: claude CLI doesn't support -C flag; workdir set via cmd.Dir
 
+	if model := modelFor(cfg, "claude"); model != "" {
+		args = append(args, "--model", model)
+	}
+	if effort := effortFor(cfg, "claude"); effort != "" {
+		args = append(args, "--effort", effort)
+	}
+
 	args = append(args, "--output-format", "stream-json", "--verbose", targetArg)
 
 	return args
@@ -127,12 +134,29 @@ func buildAntigravityArgs(cfg *Config, targetArg string) []string {
 
 	var args []string
 
-	if cfg.SkipPermissions {
+	// Headless agy already runs in Auto mode (the default Agent Mode since
+	// 1.5.7, `-p` included), and Auto still asks before commands that leave
+	// the terminal sandbox — in a -p run nobody answers, so the action is
+	// denied (result.denied_actions, #172). --mode auto therefore changes
+	// nothing; skipping permissions is what lets the turn finish. agy keeps
+	// its system command denylist and explicit deny rules (e.g. from
+	// CODEAGENT_AGY_SETTINGS) under this flag. Every other backend already
+	// runs non-interactively; CODEAGENT_AGY_REQUIRE_APPROVAL=1 opts out.
+	if cfg.SkipPermissions || !envFlagEnabled("CODEAGENT_AGY_REQUIRE_APPROVAL") {
 		args = append(args, "--dangerously-skip-permissions")
 	}
 
 	if cfg.Mode == "resume" && cfg.SessionID != "" {
 		args = append(args, "--conversation", cfg.SessionID)
+	}
+
+	// agy hard-fails print mode on an unknown --model and lists the valid
+	// slugs (`agy models`), e.g. gemini-4-carbon-high.
+	if model := modelFor(cfg, "antigravity"); model != "" {
+		args = append(args, "--model", model)
+	}
+	if effort := effortFor(cfg, "antigravity"); effort != "" {
+		args = append(args, "--effort", effort)
 	}
 
 	if cfg.Mode != "resume" && cfg.WorkDir != "" && cfg.WorkDir != "." {
@@ -195,8 +219,11 @@ func buildGrokArgs(cfg *Config, targetArg string) []string {
 	// autonomous orchestration sub-tasks, never interactive sessions.
 	args := []string{"--always-approve", "--output-format", "streaming-json"}
 
-	if model := strings.TrimSpace(cfg.GrokModel); model != "" {
+	if model := modelFor(cfg, "grok"); model != "" {
 		args = append(args, "-m", model)
+	}
+	if effort := effortFor(cfg, "grok"); effort != "" {
+		args = append(args, "--reasoning-effort", effort)
 	}
 
 	if cfg.Mode == "resume" && cfg.SessionID != "" {
@@ -230,9 +257,13 @@ func buildOpencodeArgs(cfg *Config, targetArg string) []string {
 	// JSON event per line.
 	args := []string{"run"}
 
-	if model := strings.TrimSpace(cfg.OpencodeModel); model != "" {
+	if model := modelFor(cfg, "opencode"); model != "" {
 		// opencode takes provider/model, e.g. anthropic/claude-sonnet-4-5.
 		args = append(args, "-m", model)
+	}
+	// --variant is opencode's provider-specific reasoning effort (1.19+).
+	if variant := effortFor(cfg, "opencode"); variant != "" {
+		args = append(args, "--variant", variant)
 	}
 
 	if cfg.Mode == "resume" && cfg.SessionID != "" {
@@ -266,7 +297,8 @@ func buildKimiArgs(cfg *Config, targetArg string) []string {
 	// Kimi Code CLI. stream-json gives one JSON object per stdout line.
 	args := []string{"--output-format", "stream-json"}
 
-	if model := strings.TrimSpace(cfg.KimiModel); model != "" {
+	// kimi 0.42 has no reasoning-effort flag; only the model is forwarded.
+	if model := modelFor(cfg, "kimi"); model != "" {
 		args = append(args, "-m", model)
 	}
 
@@ -302,7 +334,8 @@ func buildGeminiArgs(cfg *Config, targetArg string) []string {
 	args := []string{}
 
 	// Add model parameter first (if specified)
-	if model := strings.TrimSpace(cfg.GeminiModel); model != "" {
+	// gemini-cli has no reasoning-effort flag; an effort is dropped upstream.
+	if model := modelFor(cfg, "gemini"); model != "" {
 		args = append(args, "-m", model)
 	}
 
