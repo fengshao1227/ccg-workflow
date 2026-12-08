@@ -3,7 +3,11 @@
 
 const fs = require('fs');
 const path = require('path');
-const { parseCliArgs, buildReport, hasFatal } = require(path.join(__dirname, '..', '..', 'lib', 'shared.js'));
+const os = require('os');
+const { spawnSync } = require('child_process');
+const {
+  parseCliArgs, buildReport, hasFatal, resolveExecutable, childProcessEnv,
+} = require(path.join(__dirname, '..', '..', 'lib', 'shared.js'));
 
 // 质量规则配置
 const MAX_LINE_LENGTH = 120;
@@ -14,16 +18,143 @@ const MAX_PARAMETERS = 5;
 const MIN_FUNCTION_NAME_LENGTH = 2;
 
 const EXCLUDE_DIRS = new Set(['.git', 'node_modules', '__pycache__', '.venv', 'venv', 'dist', 'build', '.tox']);
-const CODE_EXTENSIONS = new Set(['.py', '.js', '.ts', '.go', '.java', '.rs', '.c', '.cpp']);
+const CODE_EXTENSIONS = new Set(['.py', '.js', '.ts', '.go', '.java', '.rs', '.c', '.cpp', '.ps1', '.psm1', '.psd1', '.cmd', '.bat']);
+
+const PS_EXTENSIONS = new Set(['.ps1', '.psm1', '.psd1']);
+const BATCH_EXTENSIONS = new Set(['.cmd', '.bat']);
+// One PowerShell process handles every .ps1 in the scan; past this it is
+// killed and the heuristic below takes over.
+const POWERSHELL_TIMEOUT_MS = 60000;
 
 const COMMENT_PREFIXES = {
   '.js': '//', '.ts': '//', '.go': '//', '.java': '//',
   '.c': '//', '.cpp': '//', '.rs': '//',
+  '.ps1': '#', '.psm1': '#', '.psd1': '#',
 };
 
 // --- Analysis ---
 
-function analyzeGenericFile(filePath) {
+// Windows: the inbox Windows PowerShell by absolute path. Elsewhere, or if it
+// is missing: pwsh from an absolute PATH entry. Never a bare name — on Windows
+// that is looked up in the cwd first, i.e. inside the project being scanned.
+function findPowerShell() {
+  if (process.platform === 'win32') {
+    const root = process.env.SystemRoot || process.env.windir;
+    if (root) {
+      const inbox = path.join(root, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+      if (fs.existsSync(inbox)) return inbox;
+    }
+  }
+  return resolveExecutable('pwsh');
+}
+
+function parsePowerShellOutput(stdout, files) {
+  const byIndex = new Map();
+  const done = new Set();
+  for (const line of stdout.split(/\r?\n/)) {
+    const match = /^(\d+) (?:C (\d+)|OK)$/.exec(line.trim());
+    if (!match) continue;
+    const index = Number(match[1]);
+    if (match[2] === undefined) { done.add(index); continue; }
+    if (!byIndex.has(index)) byIndex.set(index, new Set());
+    byIndex.get(index).add(Number(match[2]));
+  }
+  const result = new Map();
+  for (const index of done) {
+    if (files[index]) result.set(files[index], byIndex.get(index) || new Set());
+  }
+  return result;
+}
+
+// Classifies every PowerShell file of the scan in ONE PowerShell process.
+// Returns Map<file, Set<1-based comment-only line>>; a file missing from the
+// map (no PowerShell, timeout, unreadable file) uses the heuristic instead.
+function classifyPowerShellFiles(files) {
+  if (!files.length) return new Map();
+  const exe = findPowerShell();
+  if (!exe) return new Map();
+  let tmpDir;
+  try {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ccg-quality-'));
+    const listFile = path.join(tmpDir, 'files.txt');
+    fs.writeFileSync(listFile, files.join('\n'), 'utf-8');
+    const script = path.join(__dirname, 'ps_comment_lines.ps1');
+    const result = spawnSync(exe, [
+      '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
+      '-File', script, '-ListFile', listFile,
+    ], {
+      cwd: __dirname, env: childProcessEnv(), encoding: 'utf-8', windowsHide: true,
+      timeout: POWERSHELL_TIMEOUT_MS, maxBuffer: 64 * 1024 * 1024,
+    });
+    if (result.error || result.status !== 0) return new Map();
+    return parsePowerShellOutput(result.stdout || '', files);
+  } catch {
+    return new Map();
+  } finally {
+    if (tmpDir) { try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch { /* ignore */ } }
+  }
+}
+
+// Scans one PowerShell line outside a here-string. `state.inBlock` carries an
+// open `<# ... #>` across lines. Quoted strings on the line are skipped so a
+// `#` or `<#` inside them is not taken for a comment.
+function scanPowerShellLine(line, state) {
+  let hasCode = false;
+  let hasComment = false;
+  let pos = 0;
+  while (pos < line.length) {
+    if (state.inBlock) {
+      hasComment = true;
+      const end = line.indexOf('#>', pos);
+      if (end === -1) break;
+      state.inBlock = false;
+      pos = end + 2;
+      continue;
+    }
+    const ch = line[pos];
+    if (/\s/.test(ch)) { pos++; continue; }
+    if (line.startsWith('<#', pos)) { state.inBlock = true; pos += 2; continue; }
+    if (ch === '#') { hasComment = true; break; }
+    hasCode = true;
+    if (/^@["']\s*$/.test(line.slice(pos))) { state.hereString = line[pos + 1]; break; }
+    if (ch === '"' || ch === "'") {
+      const close = line.indexOf(ch, pos + 1);
+      pos = close === -1 ? line.length : close + 1;
+      continue;
+    }
+    pos++;
+  }
+  return { hasCode, hasComment };
+}
+
+// Heuristic used when PowerShell is unavailable. A line is comment-only when
+// everything on it is `#...` or inside `<# ... #>` (which may open or close
+// mid-line and span lines). Here-string bodies count as code.
+// Returns Set<1-based comment-only line>.
+function classifyPowerShellHeuristic(content) {
+  const comments = new Set();
+  const state = { inBlock: false, hereString: null };
+  const lines = content.split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].replace(/\r$/, '');
+    if (state.hereString) {
+      if (line.trimStart().startsWith(state.hereString + '@')) state.hereString = null;
+      continue;
+    }
+    const { hasCode, hasComment } = scanPowerShellLine(line, state);
+    if (hasComment && !hasCode) comments.add(i + 1);
+  }
+  return comments;
+}
+
+// cmd/bat comments: `::`, and REM in any case, optionally `@`-prefixed.
+function isBatchComment(stripped) {
+  return stripped.startsWith('::') || /^@?rem(\s|\.|$)/i.test(stripped);
+}
+
+// psResult: Set<1-based comment-only line> from classifyPowerShellFiles for
+// this file, or undefined to use the heuristic.
+function analyzeGenericFile(filePath, psResult) {
   const metrics = {
     path: filePath, lines: 0, code_lines: 0, comment_lines: 0,
     blank_lines: 0, functions: 0, classes: 0,
@@ -37,13 +168,21 @@ function analyzeGenericFile(filePath) {
 
   const lines = content.split('\n');
   metrics.lines = lines.length;
-  const prefix = COMMENT_PREFIXES[
-    path.extname(filePath).toLowerCase()
-  ] || '//';
+  const ext = path.extname(filePath).toLowerCase();
+  const prefix = COMMENT_PREFIXES[ext] || '//';
+  const isBatch = BATCH_EXTENSIONS.has(ext);
+  const psComments = PS_EXTENSIONS.has(ext)
+    ? (psResult || classifyPowerShellHeuristic(content))
+    : null;
 
   for (let i = 0; i < lines.length; i++) {
     const stripped = lines[i].trim();
     if (!stripped) metrics.blank_lines++;
+    else if (psComments) {
+      if (psComments.has(i + 1)) metrics.comment_lines++;
+      else metrics.code_lines++;
+    }
+    else if (isBatch && isBatchComment(stripped)) metrics.comment_lines++;
     else if (
       stripped.startsWith(prefix) ||
       stripped.startsWith('/*') ||
@@ -252,6 +391,7 @@ function scanDirectory(scanPath, excludeDirs) {
     issues: [], file_metrics: [],
   };
 
+  const files = [];
   function walk(dir) {
     let entries;
     try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
@@ -259,19 +399,25 @@ function scanDirectory(scanPath, excludeDirs) {
       if (exclude.has(entry.name)) continue;
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) { walk(full); continue; }
-      const ext = path.extname(entry.name).toLowerCase();
-      if (!CODE_EXTENSIONS.has(ext)) continue;
-
-      result.files_scanned++;
-      const { metrics, issues } = ext === '.py' ? analyzePythonFile(full) : analyzeGenericFile(full);
-      result.file_metrics.push(metrics);
-      result.issues.push(...issues);
-      result.total_lines += metrics.lines;
-      result.total_code_lines += metrics.code_lines;
+      if (CODE_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) files.push(full);
     }
   }
 
   walk(resolved);
+  const psFiles = files.filter(f => PS_EXTENSIONS.has(path.extname(f).toLowerCase()));
+  const psResults = classifyPowerShellFiles(psFiles);
+
+  for (const full of files) {
+    const ext = path.extname(full).toLowerCase();
+    result.files_scanned++;
+    const { metrics, issues } = ext === '.py'
+      ? analyzePythonFile(full)
+      : analyzeGenericFile(full, psResults.get(full));
+    result.file_metrics.push(metrics);
+    result.issues.push(...issues);
+    result.total_lines += metrics.lines;
+    result.total_code_lines += metrics.code_lines;
+  }
   return result;
 }
 
@@ -334,4 +480,11 @@ function main() {
   process.exit(passed(result) ? 0 : 1);
 }
 
-main();
+if (require.main === module) {
+  main();
+}
+
+module.exports = {
+  scanDirectory, analyzeGenericFile, classifyPowerShellFiles,
+  classifyPowerShellHeuristic, isBatchComment, findPowerShell,
+};
