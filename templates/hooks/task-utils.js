@@ -100,11 +100,50 @@ function detectTechStack(projectRoot) {
   return found.length > 0 ? found.join(' + ') : 'Unknown';
 }
 
+// Absolute path of `name`, taken only from the absolute entries on PATH.
+// The current directory is never consulted: on Windows a bare program name is
+// looked up in the cwd first, so a cloned repo shipping its own git.exe would
+// run on every SessionStart. Empty/relative PATH entries mean "cwd" on POSIX,
+// so they are skipped too. Windows: .exe/.com only (.cmd/.bat need a shell).
+function resolveExecutable(name, env) {
+  const isWin = process.platform === 'win32';
+  const exts = isWin ? ['.exe', '.com'] : [''];
+  const dirs = String((env || process.env).PATH || '').split(path.delimiter);
+  for (const raw of dirs) {
+    const dir = raw.trim().replace(/^"(.*)"$/, '$1');
+    if (!dir || !path.isAbsolute(dir)) continue;
+    for (const ext of exts) {
+      const candidate = path.join(dir, name + ext);
+      try {
+        if (!fs.statSync(candidate).isFile()) continue;
+        if (!isWin) fs.accessSync(candidate, fs.constants.X_OK);
+        return candidate;
+      } catch { /* try next */ }
+    }
+  }
+  return null;
+}
+
+// Child environment that also tells cmd.exe / Windows not to search the cwd.
+function childProcessEnv() {
+  return { ...process.env, NoDefaultCurrentDirectoryInExePath: '1' };
+}
+
+// Run git without a shell, by absolute path. Throws on a missing git or a
+// non-zero exit, as execSync did; callers keep their own error swallowing.
+function runGit(cwd, args, timeout) {
+  const { execFileSync } = require('child_process');
+  const git = resolveExecutable('git');
+  if (!git) throw new Error('git not found on PATH');
+  return execFileSync(git, args, {
+    cwd, env: childProcessEnv(), timeout: timeout || 5000, windowsHide: true, stdio: 'pipe',
+  }).toString();
+}
+
 function getGitInfo(projectRoot) {
   try {
-    const { execSync } = require('child_process');
-    const branch = execSync('git rev-parse --abbrev-ref HEAD', { cwd: projectRoot, stdio: 'pipe' }).toString().trim();
-    const status = execSync('git status --porcelain', { cwd: projectRoot, stdio: 'pipe' }).toString().trim();
+    const branch = runGit(projectRoot, ['rev-parse', '--abbrev-ref', 'HEAD']).trim();
+    const status = runGit(projectRoot, ['status', '--porcelain']).trim();
     const dirtyCount = status ? status.split('\n').length : 0;
     return { branch, dirtyCount };
   } catch { return { branch: 'unknown', dirtyCount: 0 }; }
@@ -141,14 +180,13 @@ function archiveTask(taskDir, projectRoot) {
 
 function autoCommitTask(projectRoot, message) {
   try {
-    const { execSync } = require('child_process');
-    execSync('git add .ccg/tasks/', { cwd: projectRoot, stdio: 'pipe' });
-    const diff = execSync('git diff --cached --quiet', { cwd: projectRoot, stdio: 'pipe' }).toString();
+    runGit(projectRoot, ['add', '--', '.ccg/tasks/'], 10000);
+    runGit(projectRoot, ['diff', '--cached', '--quiet'], 10000);
     return false; // nothing to commit
   } catch {
     try {
-      const { execSync } = require('child_process');
-      execSync(`git commit -m "${message || 'chore: archive ccg task'}"`, { cwd: projectRoot, stdio: 'pipe' });
+      // The message is one argv entry, never shell text.
+      runGit(projectRoot, ['commit', '-m', String(message || 'chore: archive ccg task')], 30000);
       return true;
     } catch { return false; }
   }
@@ -204,6 +242,9 @@ module.exports = {
   readContextJsonl,
   detectTechStack,
   getGitInfo,
+  resolveExecutable,
+  childProcessEnv,
+  runGit,
   outputHook,
   archiveTask,
   autoCommitTask,

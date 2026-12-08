@@ -65,6 +65,38 @@ def get_active_task(root):
     return None
 
 
+def _resolve_exe(name):
+    """Absolute path of `name`, taken only from the absolute entries on PATH.
+
+    The current directory is never consulted: on Windows a bare program name
+    is looked up in the cwd (the project) first, so a cloned repo shipping its
+    own git.exe would run on every prompt. Empty/relative PATH entries mean
+    "cwd" on POSIX, so they are skipped too. Windows: .exe/.com only.
+    """
+    exts = (".exe", ".com") if os.name == "nt" else ("",)
+    for entry in os.environ.get("PATH", "").split(os.pathsep):
+        entry = entry.strip().strip('"')
+        if not entry or not os.path.isabs(entry):
+            continue
+        for ext in exts:
+            cand = os.path.join(entry, name + ext)
+            if os.path.isfile(cand) and (os.name == "nt" or os.access(cand, os.X_OK)):
+                return cand
+    return None
+
+
+def _run_git(root, args):
+    """Run git by absolute path, without a shell, outside the cwd search path."""
+    git = _resolve_exe("git")
+    if not git:
+        raise FileNotFoundError("git")
+    env = dict(os.environ, NoDefaultCurrentDirectoryInExePath="1")
+    return subprocess.run(
+        [git] + args, cwd=root, capture_output=True, text=True, timeout=5,
+        env=env, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
+
+
 def detect_progress(root):
     """Detect what Codex has done so far in this session."""
     signals = {
@@ -75,10 +107,7 @@ def detect_progress(root):
         "high_risk_files": False,
     }
     try:
-        status = subprocess.run(
-            ["git", "status", "--porcelain"],
-            cwd=root, capture_output=True, text=True, timeout=5
-        )
+        status = _run_git(root, ["status", "--porcelain"])
         lines = [l for l in status.stdout.strip().split("\n") if l.strip()]
         signals["dirty_count"] = len(lines)
         signals["has_dirty_files"] = len(lines) > 0
@@ -92,10 +121,7 @@ def detect_progress(root):
                 break
 
         if signals["has_dirty_files"]:
-            diff = subprocess.run(
-                ["git", "diff", "--stat"],
-                cwd=root, capture_output=True, text=True, timeout=5
-            )
+            diff = _run_git(root, ["diff", "--stat"])
             for dline in diff.stdout.strip().split("\n"):
                 if "insertion" in dline or "deletion" in dline:
                     parts = dline.split(",")
