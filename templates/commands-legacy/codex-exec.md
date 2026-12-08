@@ -50,8 +50,8 @@ $ARGUMENTS
 
 > ⚠️ **执行者的三处调用必须带 `--with-mcp`，不要删。** 自 v3.6.0 起 wrapper 默认
 > 让子代理跳过 MCP（子代理通常只读写文件跑命令，连 MCP 纯属白等）。但这条命令的
-> 全部前提恰恰相反 —— 下面 Step 1 明确要求 {{BACKEND_PRIMARY}} 自己调 ace-tool /
-> context7 / grok-search，「Claude 不做代码检索」正是它省 token 的原因。
+> 全部前提恰恰相反 —— 下面 Step 1 明确要求 {{BACKEND_PRIMARY}} 自己调代码检索 /
+> 文档 / 联网搜索 MCP（只列用户装了的），「Claude 不做代码检索」正是它省 token 的原因。
 > 少了这个 flag，子代理会被要求使用一批它根本看不到的工具。
 > 审核调用（REVIEW_EOF）与修正调用（FIXEOF）**不加** —— 它们只读 diff、只按
 > file:line 改，加了纯粹是白付启动开销。
@@ -186,10 +186,20 @@ You are a full-stack execution agent. Implement the following plan end-to-end.
 
 ### Step 1: Context Verification
 Before coding, verify you have sufficient context:
-- Use ace-tool MCP (search_context) to search for relevant existing code patterns
+<!-- ccg:if-mcp search -->
+- Use the code search MCP tool `{{MCP_SEARCH_TOOL}}` to search for relevant existing code patterns
+<!-- ccg:else -->
+- Use rg/grep to search for relevant existing code patterns
+<!-- ccg:end -->
 - Read the key files listed in the plan to understand current implementation
+<!-- ccg:if-mcp context7 -->
 - If the plan references external libraries/APIs, use context7 MCP to query their latest documentation
+<!-- ccg:else -->
+- If the plan references external libraries/APIs, read the versions pinned in this project and their bundled types/docs; report anything you could not verify
+<!-- ccg:end -->
+<!-- ccg:if-mcp grok-search -->
 - If latest information is needed, use grok-search MCP for web search
+<!-- ccg:end -->
 
 ### Step 2: Implementation
 Implement each step from the plan in order:

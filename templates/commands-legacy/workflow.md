@@ -17,7 +17,9 @@ description: '多模型协作开发工作流（研究→构思→计划→执行
 - 要开发的任务：$ARGUMENTS
 - 带质量把关的结构化 6 阶段工作流
 - 多模型协作：{{BACKEND_PRIMARY}}（后端）+ {{FRONTEND_PRIMARY}}（前端）+ Claude（编排）
-- MCP 服务集成（ace-tool）以增强功能
+<!-- ccg:if-mcp search -->
+- MCP 服务集成（`{{MCP_SEARCH_TOOL}}`）以增强功能
+<!-- ccg:end -->
 
 ## 你的角色
 
