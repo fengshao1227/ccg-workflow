@@ -95,6 +95,9 @@ function answerInitQuestions(overrides: Record<string, any> = {}) {
       apiProvider: 'skip', wireGeminiCli: false,
       selectedFrontend: 'codex', selectedBackend: 'opencode',
       selectedOpencodeModel: questions[0].default,
+      modelChoice: questions[0].default,
+      effortChoice: questions[0].default,
+      reviewEffortChoice: questions[0].default,
       perfMode: 'standard', versionMode: 'v3', skillsMode: 'legacy', action: 'confirm',
       ...overrides,
     }
@@ -242,5 +245,25 @@ describe('OpenCode model input', () => {
   })
   it.each(['model-only', 'provider/model name', 'provider/model;touch', 'provider/$(id)', 'provider/`id`', 'provider/model\nnext'])('rejects %j', (value) => {
     expect(validateOpencodeModel(value)).not.toBe(true)
+  })
+})
+
+describe('per-backend model and effort during init', () => {
+  it('asks model, effort and review effort once per distinct backend and saves them', async () => {
+    answerInitQuestions({ selectedFrontend: 'codex', selectedBackend: 'codex', modelChoice: 'gpt-6.2-astra', effortChoice: 'high', reviewEffortChoice: 'xhigh' })
+    await init({ skipMcp: true, force: true, installDir: '/tmp/ccg-init-test' })
+    const asked = mocks.prompt.mock.calls.flatMap(([questions]) => questions).map(q => q.name)
+    expect(asked.filter(n => n === 'modelChoice')).toHaveLength(1)
+    const routing = mocks.writeConfig.mock.calls[0][0].routing
+    expect(routing.models.codex).toEqual({ model: 'gpt-6.2-astra', effort: 'high', reviewEffort: 'xhigh' })
+    const command = injectConfigVariables('w --backend {{BACKEND_PRIMARY}} {{MODEL_FLAGS}}-', mocks.install.mock.calls[0][3])
+    expect(command).toBe('w --backend codex --model codex=gpt-6.2-astra --effort codex=high --review-effort codex=xhigh -')
+  })
+
+  it('does not ask for models when both roles are Claude Code (no wrapper calls)', async () => {
+    answerInitQuestions({ selectedFrontend: 'claude', selectedBackend: 'claude' })
+    await init({ skipMcp: true, force: true, installDir: '/tmp/ccg-init-test' })
+    const asked = mocks.prompt.mock.calls.flatMap(([questions]) => questions).map(q => q.name)
+    expect(asked).not.toContain('modelChoice')
   })
 })

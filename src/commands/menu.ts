@@ -20,7 +20,8 @@ import { manageSkillsMenu } from './skills'
 import { doctor } from './doctor'
 import { backupMenu } from './backup'
 import { snapshotSafe } from '../utils/backup'
-import { promptOpencodeModel } from '../utils/model-selection'
+import { promptRoutingModelOptions } from '../utils/model-selection'
+import { pickModelFields, resolveBackendOptions } from '../utils/backend-models'
 import { isWindows } from '../utils/platform'
 
 const execAsync = promisify(exec)
@@ -553,20 +554,19 @@ async function configModelRouting(): Promise<void> {
   // Show current routing
   const currentFrontend = config?.routing?.frontend?.primary || 'antigravity'
   const currentBackend = config?.routing?.backend?.primary || 'codex'
-  const currentGeminiModel = config?.routing?.geminiModel || 'gemini-3.1-pro-preview'
-  const currentGrokModel = config?.routing?.grokModel || 'grok-4.5'
-  const currentKimiModel = config?.routing?.kimiModel || ''
-  const currentOpencodeModel = config?.routing?.opencodeModel || ''
+  const describe = (b: string): string => {
+    const o = resolveBackendOptions(config.routing, b)
+    const parts = [o.model || (isZh ? 'CLI 默认' : 'CLI default')]
+    if (o.effort)
+      parts.push(`effort ${o.effort}`)
+    if (o.reviewEffort)
+      parts.push(`review ${o.reviewEffort}`)
+    return parts.join(' · ')
+  }
 
   console.log(ansis.gray(`  ${i18n.t('init:model.currentRouting')}:`))
-  console.log(`  ${ansis.cyan('Frontend:')} ${ansis.green(currentFrontend)}`)
-  console.log(`  ${ansis.cyan('Backend:')}  ${ansis.blue(currentBackend)}`)
-  if (currentFrontend === 'gemini' || currentBackend === 'gemini') {
-    console.log(`  ${ansis.cyan('Gemini:')}   ${ansis.gray(currentGeminiModel)}`)
-  }
-  if (currentFrontend === 'grok' || currentBackend === 'grok') {
-    console.log(`  ${ansis.cyan('Grok:')}     ${ansis.gray(currentGrokModel)}`)
-  }
+  console.log(`  ${ansis.cyan('Frontend:')} ${ansis.green(currentFrontend)} ${ansis.gray(describe(currentFrontend))}`)
+  console.log(`  ${ansis.cyan('Backend:')}  ${ansis.blue(currentBackend)} ${ansis.gray(describe(currentBackend))}`)
   console.log()
 
   // Frontend model selection
@@ -603,70 +603,12 @@ async function configModelRouting(): Promise<void> {
     default: currentBackend,
   }])
 
-  // Gemini model name (if gemini is selected for any role)
-  let geminiModel = currentGeminiModel
-  if (selectedFrontend === 'gemini' || selectedBackend === 'gemini') {
-    const { selectedGeminiModel } = await inquirer.prompt([{
-      type: 'select',
-      name: 'selectedGeminiModel',
-      message: i18n.t('init:model.selectGeminiModel'),
-      choices: [
-        { name: `gemini-3.1-pro-preview ${ansis.green(`(${i18n.t('init:model.recommended')})`)}`, value: 'gemini-3.1-pro-preview' },
-        { name: 'gemini-2.5-flash', value: 'gemini-2.5-flash' },
-        { name: `${i18n.t('init:model.custom')}`, value: 'custom' },
-      ],
-      default: currentGeminiModel,
-    }])
-
-    if (selectedGeminiModel === 'custom') {
-      const { customModel } = await inquirer.prompt([{
-        type: 'input',
-        name: 'customModel',
-        message: i18n.t('init:model.enterCustomModel'),
-        validate: (v: string) => v.trim() !== '' || i18n.t('init:model.enterCustomModel'),
-      }])
-      geminiModel = customModel.trim()
-    }
-    else {
-      geminiModel = selectedGeminiModel
-    }
-  }
-
-  // Grok model name (if grok is selected for any role)
-  let grokModel = currentGrokModel
-  if (selectedFrontend === 'grok' || selectedBackend === 'grok') {
-    const { selectedGrokModel } = await inquirer.prompt([{
-      type: 'select',
-      name: 'selectedGrokModel',
-      message: i18n.t('init:model.selectGrokModel'),
-      choices: [
-        { name: `grok-4.5 ${ansis.green(`(${i18n.t('init:model.recommended')})`)}`, value: 'grok-4.5' },
-        { name: 'grok-composer-2.5-fast', value: 'grok-composer-2.5-fast' },
-        { name: `${i18n.t('init:model.custom')}`, value: 'custom' },
-      ],
-      default: currentGrokModel,
-    }])
-
-    if (selectedGrokModel === 'custom') {
-      const { customModel } = await inquirer.prompt([{
-        type: 'input',
-        name: 'customModel',
-        message: i18n.t('init:model.enterCustomModel'),
-        validate: (v: string) => v.trim() !== '' || i18n.t('init:model.enterCustomModel'),
-      }])
-      grokModel = customModel.trim()
-    }
-    else {
-      grokModel = selectedGrokModel
-    }
-  }
-
-  // Check if anything changed
-  let opencodeModel = currentOpencodeModel
-  if (selectedFrontend === 'opencode' || selectedBackend === 'opencode') {
-    opencodeModel = await promptOpencodeModel(currentOpencodeModel, isZh)
-  }
-  if (selectedFrontend === currentFrontend && selectedBackend === currentBackend && geminiModel === currentGeminiModel && grokModel === currentGrokModel && opencodeModel === currentOpencodeModel) {
+  // Model + reasoning effort per chosen backend (CLI default = no flag)
+  const modelRouting = pickModelFields(config.routing)
+  await promptRoutingModelOptions(modelRouting, [selectedFrontend, selectedBackend] as any, isZh)
+  const chosen = [selectedFrontend, selectedBackend]
+  const snapshot = (r: Parameters<typeof resolveBackendOptions>[0]) => JSON.stringify(chosen.map(b => resolveBackendOptions(r, b)))
+  if (selectedFrontend === currentFrontend && selectedBackend === currentBackend && snapshot(modelRouting) === snapshot(config.routing)) {
     console.log(ansis.gray(`  ${i18n.t('common:configNotModified')}`))
     return
   }
@@ -687,10 +629,7 @@ async function configModelRouting(): Promise<void> {
       models: [...new Set([selectedFrontend, selectedBackend])] as any,
       strategy: 'parallel',
     }
-    config.routing.geminiModel = geminiModel
-    config.routing.grokModel = grokModel
-    config.routing.kimiModel = currentKimiModel
-    config.routing.opencodeModel = opencodeModel
+    Object.assign(config.routing, modelRouting)
     await writeCcgConfig(config)
   }
 
