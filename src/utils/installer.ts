@@ -12,6 +12,8 @@ import { installSkillCommands } from './skill-registry'
 import { syncSkills, installedNames, removeSkills } from './skill-manager'
 import { generateNativeSkillRules } from './skill-activation'
 import { version as packageVersion } from '../../package.json'
+import { downloadVerifiedBinary, fetchSmallText } from './binary-checksum'
+import type { BinaryDownloadOutcome, BinarySource } from './binary-checksum'
 
 // ═══════════════════════════════════════════════════════
 // Re-exports — all consumers import from './installer'
@@ -144,10 +146,13 @@ interface InstallContext {
 const GITHUB_REPO = 'fengshao1227/ccg-workflow'
 const RELEASE_TAG = 'preset'
 
+/** Authoritative source: its SHA256SUMS is preferred when verifying a binary from any source. */
+const GITHUB_SOURCE: BinarySource = { name: 'GitHub Release', url: `https://github.com/${GITHUB_REPO}/releases/download/${RELEASE_TAG}`, timeoutMs: 120_000 }
+
 /** Download sources: R2 CDN first (China-friendly) → GitHub fallback (global) */
-const BINARY_SOURCES = [
+const BINARY_SOURCES: readonly BinarySource[] = [
   { name: 'Cloudflare CDN', url: 'https://github.20031227.xyz/preset', timeoutMs: 30_000 },
-  { name: 'GitHub Release', url: `https://github.com/${GITHUB_REPO}/releases/download/${RELEASE_TAG}`, timeoutMs: 120_000 },
+  GITHUB_SOURCE,
 ]
 
 /**
@@ -210,16 +215,21 @@ async function downloadFromUrl(url: string, destPath: string, timeoutMs: number,
 }
 
 /**
- * Download codeagent-wrapper binary with dual-source fallback.
- * Strategy: R2 mirror (60s) → GitHub Release (120s). Uses curl for proxy support.
+ * Download codeagent-wrapper binary with dual-source fallback and SHA256SUMS check.
+ * Strategy: R2 mirror (30s) → GitHub Release (120s). Uses curl for proxy support.
+ * A source whose binary fails the checksum is skipped; see downloadVerifiedBinary.
  */
-async function downloadBinaryFromRelease(binaryName: string, destPath: string): Promise<boolean> {
-  for (const source of BINARY_SOURCES) {
-    const url = `${source.url}/${binaryName}`
-    const ok = await downloadFromUrl(url, destPath, source.timeoutMs)
-    if (ok) return true
-  }
-  return false
+async function downloadBinaryFromRelease(binaryName: string, destPath: string): Promise<BinaryDownloadOutcome> {
+  return downloadVerifiedBinary({
+    assetName: binaryName,
+    destPath,
+    sources: BINARY_SOURCES,
+    trustedSource: GITHUB_SOURCE,
+    transport: {
+      download: (url, dest, timeoutMs) => downloadFromUrl(url, dest, timeoutMs),
+      fetchText: fetchSmallText,
+    },
+  })
 }
 
 // ═══════════════════════════════════════════════════════
@@ -959,9 +969,12 @@ async function installBinaryFile(ctx: InstallContext): Promise<void> {
       }
     }
 
-    const installed = await downloadBinaryFromRelease(binaryName, destBinary)
+    const outcome = await downloadBinaryFromRelease(binaryName, destBinary)
 
-    if (installed) {
+    if (outcome.ok) {
+      ctx.result.binChecksum = outcome.checksum
+      // Transition soft-fail: releases built before SHA256SUMS existed install unverified.
+      if (outcome.warning) console.warn(ansis.yellow(`  ⚠ ${outcome.warning}`))
       try {
         const { execSync } = await import('node:child_process')
         execSync(`"${destBinary}" --version`, { stdio: 'pipe' })
@@ -971,6 +984,9 @@ async function installBinaryFile(ctx: InstallContext): Promise<void> {
       catch (verifyError) {
         ctx.result.errors.push(`Binary verification failed (non-blocking): ${verifyError}`)
       }
+    }
+    else if (outcome.error) {
+      ctx.result.errors.push(outcome.error)
     }
     else {
       ctx.result.errors.push(`Failed to download binary: ${binaryName} from GitHub Release (after 3 attempts). Check network or visit https://github.com/${GITHUB_REPO}/releases/tag/${RELEASE_TAG}`)
