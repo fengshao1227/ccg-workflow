@@ -4,7 +4,7 @@
 const { execFileSync } = require("child_process");
 const path = require("path");
 const fs = require("fs");
-const { parseCliArgs, buildReport, hasFatal, DASH } = require(path.join(__dirname, '..', '..', 'lib', 'shared.js'));
+const { parseCliArgs, buildReport, hasFatal, DASH, resolveExecutable, childProcessEnv } = require(path.join(__dirname, '..', '..', 'lib', 'shared.js'));
 
 const CODE_EXT = new Set([".py",".go",".rs",".ts",".js",".jsx",".tsx",".java",".c",".cpp",".h",".hpp"]);
 const DOC_EXT = new Set([".md",".rst",".txt",".adoc"]);
@@ -61,8 +61,16 @@ function parsePorcelainLine(line) {
   return c;
 }
 
+// git 走绝对路径、不经 shell：裸 'git' 在 Windows 上会先命中项目目录里的 git.exe。
 function git(...args) {
-  try { return execFileSync('git', args, { encoding: "utf8", stdio: ["pipe","pipe","pipe"] }); }
+  const exe = resolveExecutable('git');
+  if (!exe) return "";
+  try {
+    return execFileSync(exe, args, {
+      encoding: "utf8", stdio: ["pipe","pipe","pipe"],
+      env: childProcessEnv(), windowsHide: true, timeout: 30000,
+    });
+  }
   catch { return ""; }
 }
 
