@@ -23,6 +23,14 @@
 
 ## ♥️ Sponsor
 
+<a href="https://modelgo.ai/?utm_source=ccg-workflow&utm_medium=sponsorship&utm_content=readme&campaign_id=ccg-workflow&ad_group_id=readme"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/sponsors/modelgo-white.svg"><img src="assets/sponsors/modelgo-black.svg" alt="ModelGo" width="440"></picture></a>
+
+感谢 [ModelGo](https://modelgo.ai/?utm_source=ccg-workflow&utm_medium=sponsorship&utm_content=readme&campaign_id=ccg-workflow&ad_group_id=readme) 赞助了本项目！ModelGo 是面向开发者、团队和企业的一站式 AI 模型聚合平台，提供 Claude、GPT、Gemini、DeepSeek 等热门模型和图片、语音、视频最新多模态模型。兼容 OpenAI 和 Anthropic 协议，服务可用性 99.99%，并提供 7×24 小时技术支持。调用费用逐笔可查，提供可视化看板，支持预算与消费上限管理。注册即享 6 折 DeepSeek V4.1 Flash，首次充值最高可享 25 美元奖励。通过[此注册链接](https://modelgo.ai/?utm_source=ccg-workflow&utm_medium=sponsorship&utm_content=readme&campaign_id=ccg-workflow&ad_group_id=readme)注册即可开用。
+
+> 💡 ModelGo 同时提供 Anthropic 原生兼容端点，可直接作为 Claude Code 的 API 提供方 —— 运行 `npx ccg-workflow` 在 Step 1 选择 ModelGo，填入 Key 即可。
+
+---
+
 [![PackyCode](assets/sponsors/packycode.png)](https://www.packyapi.ai/register?aff=m21P)
 
 感谢 [PackyCode](https://www.packyapi.ai/register?aff=m21P) 赞助了本项目！PackyCode 是稳定、高效的 API 中转服务商，一句话接入主流大模型。统一域名、统一密钥、智能容灾切换，97% 可用性。人民币 1:1 充值，无汇率无手续费坑；新用户首充立享折扣 + $1 免费体验额度，多分组折扣低至 2 折起，提供专属 Codex / Claude Code 高速通道。通过[此注册链接](https://www.packyapi.ai/register?aff=m21P)注册即可开用。
@@ -36,14 +44,6 @@
 感谢 [APIMart](https://go.apimart.ai/gh-ccg-workflow) 赞助了本项目！APIMart 是专注 AI 图片/视频生成的低价 API 平台，GPT-Image-2 低至 $0.006/张，1 美元可出图 160+ 张。图片、视频一套异步 API 通吃，提交任务拿 ID、回调取结果，跑批万张不超时、换模型不改代码。按量付费、无月费，通过[此注册链接](https://go.apimart.ai/gh-ccg-workflow)注册即可开用。
 
 > 💡 APIMart 同时提供 Anthropic 原生兼容端点，可直接作为 Claude Code 的 API 提供方 —— 运行 `npx ccg-workflow` 在 Step 1 选择 APIMart，填入 Key 即可。
-
----
-
-[![x6.ai](assets/sponsors/x6ai.png)](https://x6.ai)
-
-[x6.ai](https://x6.ai)：一个 Key 调用所有主流模型，官 Key 直连和反代双通道，最低 1 折，注册送免费额度。支持支付宝、Google Pay、Apple Pay、Visa、Mastercard。
-
-> 💡 x6.ai 同时提供 Anthropic 原生兼容端点，可直接作为 Claude Code 的 API 提供方 —— 运行 `npx ccg-workflow` 在 Step 1 选择 x6.ai，填入 Key 即可。
 
 ---
 
@@ -381,4 +381,4 @@ MIT
 
 ---
 
-v3.7.6 | [Issues](https://github.com/fengshao1227/ccg-workflow/issues) | [Contributing](./CONTRIBUTING.md)
+v3.7.7 | [Issues](https://github.com/fengshao1227/ccg-workflow/issues) | [Contributing](./CONTRIBUTING.md)

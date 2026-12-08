@@ -23,6 +23,14 @@
 
 ## ♥️ Sponsor
 
+<a href="https://modelgo.ai/?utm_source=ccg-workflow&utm_medium=sponsorship&utm_content=readme&campaign_id=ccg-workflow&ad_group_id=readme"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/sponsors/modelgo-white.svg"><img src="assets/sponsors/modelgo-black.svg" alt="ModelGo" width="440"></picture></a>
+
+Thanks to [ModelGo](https://modelgo.ai/?utm_source=ccg-workflow&utm_medium=sponsorship&utm_content=readme&campaign_id=ccg-workflow&ad_group_id=readme) for sponsoring this project! ModelGo is a one-stop AI model aggregation platform for developers, teams and enterprises, serving Claude, GPT, Gemini, DeepSeek and other popular models alongside the latest image, speech and video models. It speaks both the OpenAI and Anthropic protocols, with 99.99% availability and 24/7 technical support. Every call is itemized, with visual dashboards and budget and spending caps. New users get DeepSeek V4.1 Flash at 40% off, and up to $25 in bonus credit on their first top-up. [Sign up here](https://modelgo.ai/?utm_source=ccg-workflow&utm_medium=sponsorship&utm_content=readme&campaign_id=ccg-workflow&ad_group_id=readme) to get started.
+
+> 💡 ModelGo also exposes an Anthropic-compatible endpoint, so it can serve as your API provider for Claude Code itself — run `npx ccg-workflow`, pick ModelGo at Step 1, and paste your key.
+
+---
+
 [![PackyCode](assets/sponsors/packycode.png)](https://www.packyapi.ai/register?aff=m21P)
 
 Thanks to [PackyCode](https://www.packyapi.ai/register?aff=m21P) for sponsoring this project! PackyCode is a stable, high-throughput API gateway for leading models — one domain, one key, automatic failover, 97% availability. Dedicated high-speed routes for Codex and Claude Code. Pay in RMB 1:1 with no FX markup or top-up fees; new users get a first-charge discount plus $1 in free credits, and eligible groups start from 20% of list price. [Sign up here](https://www.packyapi.ai/register?aff=m21P) to get started.
@@ -36,14 +44,6 @@ Thanks to [PackyCode](https://www.packyapi.ai/register?aff=m21P) for sponsoring 
 Thanks to [APIMart](https://go.apimart.ai/gh-ccg-workflow) for sponsoring this project! APIMart is a low-cost API platform for AI image & video generation — GPT-Image-2 from $0.006/image, 160+ images per dollar. One async API covers both image and video: submit a task, get an ID, fetch results via polling or callback. Batch tens of thousands of images without timeouts, switch models without changing code. Pay-as-you-go with no monthly fee — [sign up here](https://go.apimart.ai/gh-ccg-workflow) to get started.
 
 > 💡 APIMart also exposes an Anthropic-compatible endpoint, so it can serve as your API provider for Claude Code itself — run `npx ccg-workflow`, pick APIMart at Step 1, and paste your key.
-
----
-
-[![x6.ai](assets/sponsors/x6ai.png)](https://x6.ai)
-
-[x6.ai](https://x6.ai): One API key for every major model. Official-key and proxy channels, up to 90% off, free credits on sign-up. Pay with Alipay, Google Pay, Apple Pay, Visa or Mastercard.
-
-> 💡 x6.ai also exposes an Anthropic-compatible endpoint, so it can serve as your API provider for Claude Code itself — run `npx ccg-workflow`, pick x6.ai at Step 1, and paste your key.
 
 ---
 
@@ -381,4 +381,4 @@ MIT
 
 ---
 
-v3.7.6 | [Issues](https://github.com/fengshao1227/ccg-workflow/issues) | [Contributing](./CONTRIBUTING.md)
+v3.7.7 | [Issues](https://github.com/fengshao1227/ccg-workflow/issues) | [Contributing](./CONTRIBUTING.md)

@@ -32,6 +32,26 @@ export type SponsorGateway = {
 
 export const SPONSORS: readonly SponsorGateway[] = [
   {
+    id: 'modelgo',
+    name: 'ModelGo',
+    signupUrl: 'https://modelgo.ai/?utm_source=ccg-workflow&utm_medium=sponsorship&utm_content=install&campaign_id=ccg-workflow&ad_group_id=install',
+    anthropicBaseUrl: 'https://api.modelgo.ai',
+    tagline: {
+      'zh-CN': '一个 API Key，调用全球主流大模型',
+      en: 'one API key for every leading model worldwide',
+    },
+    getKeyNote: {
+      'zh-CN': '（新用户首充最高赠 25 美元）',
+      en: ' (up to $25 bonus on your first top-up)',
+    },
+    codex: {
+      name: 'ModelGo',
+      base_url: 'https://api.modelgo.ai/v1',
+      wire_api: 'responses',
+      env_key: 'MODELGO_API_KEY',
+    },
+  },
+  {
     id: 'apimart',
     name: 'APIMart',
     signupUrl: 'https://go.apimart.ai/gh-ccg-workflow',
@@ -68,27 +88,14 @@ export const SPONSORS: readonly SponsorGateway[] = [
       env_key: 'PACKYCODE_API_KEY',
     },
   },
-  {
-    id: 'x6ai',
-    name: 'x6.ai',
-    signupUrl: 'https://x6.ai',
-    anthropicBaseUrl: 'https://api.x6.ai',
-    tagline: {
-      'zh-CN': '一个 Key 调用所有主流模型，官 Key 直连 + 反代双通道，最低 1 折',
-      en: 'one key for every major model, official-key & proxy channels, up to 90% off',
-    },
-    getKeyNote: {
-      'zh-CN': '（注册送免费额度）',
-      en: ' (free credits on sign-up)',
-    },
-    codex: {
-      name: 'x6.ai',
-      base_url: 'https://api.x6.ai/v1',
-      wire_api: 'responses',
-      env_key: 'X6AI_API_KEY',
-    },
-  },
 ]
+
+/**
+ * Former sponsors. Earlier `codex-mode install` runs registered their Codex
+ * tables silently, so uninstall still has to clean them up. Never registered
+ * again, never offered in init or the menu.
+ */
+export const RETIRED_SPONSOR_IDS: readonly string[] = ['x6ai']
 
 const BY_ID = new Map(SPONSORS.map(s => [s.id, s]))
 

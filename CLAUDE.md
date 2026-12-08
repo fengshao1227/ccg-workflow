@@ -2,7 +2,7 @@
 
 > [根目录](../CLAUDE.md) > **skills-v2**
 
-**Last Updated**: 2026-11-19 (v3.7.6)
+**Last Updated**: 2026-12-08 (v3.7.7)
 
 > ⚠ 本文档主体仍停留在 v2.1.16 架构描述（v3.0 引擎重构后未全量同步）。下方变更记录保留 v3.x 修复轨迹，完整历史见 [CHANGELOG.md](./CHANGELOG.md)。
 
@@ -11,6 +11,10 @@
 ## 变更记录 (Changelog)
 
 > 完整变更历史请查看 [CHANGELOG.md](./CHANGELOG.md)
+
+### 2026-12-08 (v3.7.7)
+- ✨ **ModelGo 赞助商**（置顶，PackyCode / APIMart 保留）：`src/utils/sponsors.ts` 第一项，`ANTHROPIC_BASE_URL=https://api.modelgo.ai`（**不带** `/v1`），Codex `base_url=https://api.modelgo.ai/v1`，`env_key=MODELGO_API_KEY`。README 用 `<picture>` 按主题切换 `assets/sponsors/modelgo-black.svg` / `modelgo-white.svg`；README 链接带 `utm_content=readme`，安装器跳转带 `utm_content=install`。地址取自官网示例，假 key 探测三个端点均 401，真 key 未验证。
+- 🗑️ **x6.ai 下架**：新增 `RETIRED_SPONSOR_IDS`，`removeAllSponsorsFromCodex()` 照样清理老安装留下的 `x6ai` 表。⚠ 以后撤赞助商都往这个列表里加 id，别直接删——`codex-mode install` 是静默注册的，用户不知道自己有这张表。
 
 ### 2026-11-19 (v3.7.6)
 - 🐛 **Codex hook 信任**：codex-cli ≥0.129 不运行未在 `/hooks` 信任的非托管 hook，`codex exec` 下静默跳过（0.170.0 实测），CCG Codex 模式的 `ccg-workflow.py` 因此默认不生效。新文件 `src/utils/codex-hook-trust.ts` 在安装时只为 CCG 的 handler 写 `[hooks.state."<hooks.json 原生绝对路径>:user_prompt_submit:<组>:<handler>"] trusted_hash`。hash = sha256(按 key 排序的紧凑 JSON `{event_name, hooks:[{type,command,timeout(缺省600),async,statusMessage?}]}`)，已和 0.170 的 `hooks/list` 逐字对上，测试里锁了这个基准值。⚠ key 按位置，所以 CCG 的组永远追加在最后；Windows 上 key 用反斜杠路径，未实测。codex 改归一化规则时会显示 modified，用户在 `/hooks` 再信任一次即可（openai/codex#58011）。

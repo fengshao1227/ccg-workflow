@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [3.7.7] - 2026-12-08
+
+### ✨ 新功能
+
+- **ModelGo 赞助商** — README 顶部新增 ModelGo（一个 API Key，调用全球主流大模型，新用户首充最高赠 25 美元），浅色/深色主题各用一版 Logo。`npx ccg-workflow` 的 Step 1 和菜单 API 配置里排在第一位，只需填 Key：Claude Code 走 `https://api.modelgo.ai`，Codex 注册为 `[model_providers.modelgo]`（`https://api.modelgo.ai/v1`，密钥读 `MODELGO_API_KEY`，默认只注册不启用）。
+
+### 🗑️ 移除
+
+- **x6.ai 赞助结束** — README 横幅、init / 菜单选项一并移除。之前 `codex-mode install` 自动注册的 `[model_providers.x6ai]` 不会再写入，`ccg uninstall` / `codex-mode uninstall` 会顺带清掉；已经选了 x6.ai 的 Claude Code 配置不会被改动。
+
 ## [3.7.6] - 2026-11-19
 
 ### 🐛 修复

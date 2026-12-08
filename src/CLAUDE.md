@@ -86,7 +86,7 @@ export { getCurrentVersion, checkForUpdates, compareVersions } from './utils/ver
 
 ```
 Step 0: 语言选择（首次/已保存跳过）
-Step 1/4: API 提供方（官方 / 第三方 / APIMart 赞助商 / PackyCode 赞助商 / 跳过）
+Step 1/4: API 提供方（官方 / 第三方 / ModelGo / APIMart / PackyCode 赞助商 / 跳过）
 Step 2/4: 模型路由（Frontend: Gemini|Codex, Backend: Codex|Gemini, Gemini 型号）
 Step 3/4: MCP 工具多选（ace-tool ✓, context7 ✓, fast-context, grok-search, contextweaver）
 Step 4/4: 性能模式（standard|lite）+ Impeccable 可选安装
