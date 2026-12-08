@@ -13,7 +13,7 @@
 > 完整变更历史请查看 [CHANGELOG.md](./CHANGELOG.md)
 
 ### 2026-12-08 (v3.7.7)
-- ✨ **ModelGo 赞助商**（置顶，PackyCode / APIMart 保留）：`src/utils/sponsors.ts` 第一项，`ANTHROPIC_BASE_URL=https://api.modelgo.ai`（**不带** `/v1`），Codex `base_url=https://api.modelgo.ai/v1`，`env_key=MODELGO_API_KEY`。README 用 `<picture>` 按主题切换 `assets/sponsors/modelgo-black.svg` / `modelgo-white.svg`；README 链接带 `utm_content=readme`，安装器跳转带 `utm_content=install`。地址取自官网示例，假 key 探测三个端点均 401，真 key 未验证。
+- ✨ **ModelGo 赞助商**（置顶，PackyCode / APIMart 保留）：`src/utils/sponsors.ts` 第一项，`ANTHROPIC_BASE_URL=https://api.modelgo.ai`（**不带** `/v1`），Codex `base_url=https://api.modelgo.ai/v1`，`env_key=MODELGO_API_KEY`。README 横幅中英各一张（`assets/sponsors/modelgo-en.png` / `modelgo-zh.png`，2560×640）；README 链接带 `utm_content=readme`，安装器跳转带 `utm_content=install`。地址取自官网示例，假 key 探测三个端点均 401，真 key 未验证。
 - 🗑️ **x6.ai 下架**：新增 `RETIRED_SPONSOR_IDS`，`removeAllSponsorsFromCodex()` 照样清理老安装留下的 `x6ai` 表。⚠ 以后撤赞助商都往这个列表里加 id，别直接删——`codex-mode install` 是静默注册的，用户不知道自己有这张表。
 
 ### 2026-11-19 (v3.7.6)

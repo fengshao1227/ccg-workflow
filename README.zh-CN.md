@@ -23,7 +23,7 @@
 
 ## ♥️ Sponsor
 
-<a href="https://modelgo.ai/?utm_source=ccg-workflow&utm_medium=sponsorship&utm_content=readme&campaign_id=ccg-workflow&ad_group_id=readme"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/sponsors/modelgo-white.svg"><img src="assets/sponsors/modelgo-black.svg" alt="ModelGo" width="440"></picture></a>
+[![ModelGo](assets/sponsors/modelgo-zh.png)](https://modelgo.ai/?utm_source=ccg-workflow&utm_medium=sponsorship&utm_content=readme&campaign_id=ccg-workflow&ad_group_id=readme)
 
 感谢 [ModelGo](https://modelgo.ai/?utm_source=ccg-workflow&utm_medium=sponsorship&utm_content=readme&campaign_id=ccg-workflow&ad_group_id=readme) 赞助了本项目！ModelGo 是面向开发者、团队和企业的一站式 AI 模型聚合平台，提供 Claude、GPT、Gemini、DeepSeek 等热门模型和图片、语音、视频最新多模态模型。兼容 OpenAI 和 Anthropic 协议，服务可用性 99.99%，并提供 7×24 小时技术支持。调用费用逐笔可查，提供可视化看板，支持预算与消费上限管理。注册即享 6 折 DeepSeek V4.1 Flash，首次充值最高可享 25 美元奖励。通过[此注册链接](https://modelgo.ai/?utm_source=ccg-workflow&utm_medium=sponsorship&utm_content=readme&campaign_id=ccg-workflow&ad_group_id=readme)注册即可开用。
 

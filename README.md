@@ -23,7 +23,7 @@
 
 ## ♥️ Sponsor
 
-<a href="https://modelgo.ai/?utm_source=ccg-workflow&utm_medium=sponsorship&utm_content=readme&campaign_id=ccg-workflow&ad_group_id=readme"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/sponsors/modelgo-white.svg"><img src="assets/sponsors/modelgo-black.svg" alt="ModelGo" width="440"></picture></a>
+[![ModelGo](assets/sponsors/modelgo-en.png)](https://modelgo.ai/?utm_source=ccg-workflow&utm_medium=sponsorship&utm_content=readme&campaign_id=ccg-workflow&ad_group_id=readme)
 
 Thanks to [ModelGo](https://modelgo.ai/?utm_source=ccg-workflow&utm_medium=sponsorship&utm_content=readme&campaign_id=ccg-workflow&ad_group_id=readme) for sponsoring this project! ModelGo is a one-stop AI model aggregation platform for developers, teams and enterprises, serving Claude, GPT, Gemini, DeepSeek and other popular models alongside the latest image, speech and video models. It speaks both the OpenAI and Anthropic protocols, with 99.99% availability and 24/7 technical support. Every call is itemized, with visual dashboards and budget and spending caps. New users get DeepSeek V4.1 Flash at 40% off, and up to $25 in bonus credit on their first top-up. [Sign up here](https://modelgo.ai/?utm_source=ccg-workflow&utm_medium=sponsorship&utm_content=readme&campaign_id=ccg-workflow&ad_group_id=readme) to get started.
 
