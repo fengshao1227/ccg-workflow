@@ -162,6 +162,17 @@ describe('CCG doctor inventory', () => {
     expect(invalid.checks.find(c => c.id === 'claude.hook-registration')).toMatchObject({ status: 'fail', detail: '0/5 handlers across 4 events in settings.json' })
   })
 
+  it('passes without the optional PostToolUseFailure guard and says why', async () => {
+    await config()
+    await claudeInstall()
+    const settingsPath = join(home, '.claude', 'settings.json')
+    const settings = await fs.readJSON(settingsPath)
+    delete settings.hooks.PostToolUseFailure
+    await fs.outputJSON(settingsPath, settings)
+    const report = await collectDoctorReport(deps())
+    expect(report.checks.find(c => c.id === 'claude.hook-registration')).toMatchObject({ status: 'pass', detail: expect.stringContaining('4/5 handlers across 4 events in settings.json; optional PostToolUseFailure guard not registered') })
+  })
+
   it('warns when CCG hook timeouts are still in milliseconds', async () => {
     await config()
     await claudeInstall()

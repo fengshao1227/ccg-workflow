@@ -15,7 +15,7 @@ vi.mock('node:os', async (importOriginal) => {
   return { ...actual, homedir: () => sandbox }
 })
 
-const { getAllCommandIds, installWorkflows, uninstallWorkflows } = await import('../installer')
+const { getAllCommandIds, installWorkflows, supportsOptionalHookEvents, uninstallWorkflows } = await import('../installer')
 
 const EXPECTED = readFileSync(join(__dirname, '..', 'installer.ts'), 'utf-8').match(/EXPECTED_BINARY_VERSION = '([^']+)'/)![1]
 
@@ -28,7 +28,7 @@ type Handler = { type: string, command: string, timeout?: number }
 type Group = { matcher?: string, hooks: Handler[] }
 const settingsOf = async (dir: string) => (await fs.readJson(join(dir, 'settings.json'))).hooks as Record<string, Group[]>
 const ccgGroups = (groups: Group[] = []) => groups.filter(g => g.hooks.some(h => /hooks[\\/]ccg[\\/]/.test(h.command)))
-const install = (dir: string) => installWorkflows(getAllCommandIds(), dir, true, { mcpProvider: 'skip', mcpServers: [] } as any)
+const install = (dir: string, claudeCodeVersion: string | null = '2.1.337') => installWorkflows(getAllCommandIds(), dir, true, { mcpProvider: 'skip', mcpServers: [], claudeCodeVersion } as any)
 
 describe.skipIf(process.platform === 'win32')('CCG hook registration in settings.json', () => {
   const dirs: string[] = []
@@ -89,4 +89,31 @@ describe.skipIf(process.platform === 'win32')('CCG hook registration in settings
     expect((await uninstallWorkflows(dir)).removedHooks).toBe(true)
     expect((await fs.readJson(join(dir, 'settings.json'))).hooks).toEqual({ PostToolUseFailure: [user] })
   })
+
+  it('skips PostToolUseFailure unless Claude Code is known to be >= 2.1.101, and drops a stale CCG entry', { timeout: 60_000 }, async () => {
+    for (const version of ['2.1.100', null]) {
+      const dir = await fresh()
+      const user = { matcher: 'Bash', hooks: [{ type: 'command', command: 'node /home/me/my-hook.js' }] }
+      const stale = { matcher: 'Bash', hooks: [{ type: 'command', command: `node ${join(dir, 'hooks', 'ccg', 'session-guards.js')}`, timeout: 5 }] }
+      await fs.outputJson(join(dir, 'settings.json'), { hooks: { PostToolUseFailure: [user, stale] } })
+      await install(dir, version)
+      const hooks = await settingsOf(dir)
+      expect(hooks.PostToolUseFailure, String(version)).toEqual([user])
+      expect(Object.keys(hooks).sort()).toEqual(['PostToolUseFailure', 'PreToolUse', 'SessionStart', 'UserPromptSubmit'])
+    }
+    const bare = await fresh()
+    await install(bare, '2.1.90')
+    expect(Object.keys(await settingsOf(bare)).sort()).toEqual(['PreToolUse', 'SessionStart', 'UserPromptSubmit'])
+  })
+
+  it('compares Claude Code versions numerically', () => {
+    expect(supportsOptionalHookEvents('2.1.101 (Claude Code)')).toBe(true)
+    expect(supportsOptionalHookEvents('2.1.337')).toBe(true)
+    expect(supportsOptionalHookEvents('3.0.0')).toBe(true)
+    expect(supportsOptionalHookEvents('2.1.99')).toBe(false)
+    expect(supportsOptionalHookEvents('2.0.200')).toBe(false)
+    expect(supportsOptionalHookEvents(null)).toBe(false)
+    expect(supportsOptionalHookEvents('garbage')).toBe(false)
+  })
 })
+

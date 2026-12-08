@@ -46,6 +46,9 @@ const HOOK_EVENTS: Record<string, string[]> = {
   PostToolUseFailure: ['session-guards.js'],
 }
 const HOOK_HANDLER_COUNT = Object.values(HOOK_EVENTS).flat().length
+/** Registered only on Claude Code >= 2.1.101 (see installer.ts); absence isn't a failure. */
+const OPTIONAL_HOOK_EVENTS = new Set(['PostToolUseFailure'])
+const REQUIRED_HANDLER_COUNT = Object.entries(HOOK_EVENTS).filter(([e]) => !OPTIONAL_HOOK_EVENTS.has(e)).flatMap(([, n]) => n).length
 /** Claude Code hook timeouts are seconds; CCG < 3.8 wrote milliseconds (10000 = ~2.8 h). */
 const MAX_SANE_HOOK_TIMEOUT_SEC = 600
 const BACKENDS: Record<string, { label: string, commands: string[], windows: string[] }> = {
@@ -192,6 +195,7 @@ async function claudeChecks(installDir: string, commandFiles: string[]): Promise
   const missing = HOOK_FILES.filter(f => !hookFiles.includes(f))
   const settings = await readText(join(installDir, 'settings.json'))
   let registered = 0
+  let requiredRegistered = 0
   let staleTimeouts = 0
   try {
     const json = record(JSON.parse(settings || '{}'))
@@ -199,7 +203,10 @@ async function claudeChecks(installDir: string, commandFiles: string[]): Promise
       const handlers = registeredHandlers(json, event)
       for (const name of names) {
         const matches = handlers.filter(h => references(String(h.command), join(hookDir, name)))
-        if (matches.length > 0) registered++
+        if (matches.length > 0) {
+          registered++
+          if (!OPTIONAL_HOOK_EVENTS.has(event)) requiredRegistered++
+        }
         if (matches.some(h => typeof h.timeout === 'number' && h.timeout > MAX_SANE_HOOK_TIMEOUT_SEC)) staleTimeouts++
       }
     }
@@ -210,7 +217,7 @@ async function claudeChecks(installDir: string, commandFiles: string[]): Promise
   return [
     check('claude.commands', 'Commands', commandFiles.length > 0 || hasEngineCommand ? 'pass' : 'fail', `${commandFiles.length} workflow commands${hasEngineCommand ? ', engine entry installed' : ''}`),
     check('claude.hooks', 'Hooks', missing.length === 0 ? 'pass' : 'fail', `${HOOK_FILES.length - missing.length}/${HOOK_FILES.length} scripts${missing.length ? `; missing: ${missing.join(', ')}` : ''}`),
-    check('claude.hook-registration', 'Hook registration', registered < HOOK_HANDLER_COUNT ? 'fail' : staleTimeouts > 0 ? 'warn' : 'pass', `${registered}/${HOOK_HANDLER_COUNT} handlers across ${Object.keys(HOOK_EVENTS).length} events in settings.json${staleTimeouts > 0 ? `; ${staleTimeouts} with a timeout over ${MAX_SANE_HOOK_TIMEOUT_SEC}s (milliseconds from an older CCG; run ccg update)` : ''}`),
+    check('claude.hook-registration', 'Hook registration', requiredRegistered < REQUIRED_HANDLER_COUNT ? 'fail' : staleTimeouts > 0 ? 'warn' : 'pass', `${registered}/${HOOK_HANDLER_COUNT} handlers across ${Object.keys(HOOK_EVENTS).length} events in settings.json${requiredRegistered === REQUIRED_HANDLER_COUNT && registered < HOOK_HANDLER_COUNT ? '; optional PostToolUseFailure guard not registered (needs Claude Code >= 2.1.101)' : ''}${staleTimeouts > 0 ? `; ${staleTimeouts} with a timeout over ${MAX_SANE_HOOK_TIMEOUT_SEC}s (milliseconds from an older CCG; run ccg update)` : ''}`),
     check('claude.rules', 'Rules', rules.length >= 2 ? 'pass' : 'warn', `${rules.length} CCG rules installed`),
   ]
 }
