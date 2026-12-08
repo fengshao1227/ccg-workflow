@@ -95,6 +95,8 @@ export async function setupCommands(cli: CAC): Promise<void> {
   // Default command - show menu
   cli
     .command('', i18n.t('cli:help.commandDescriptions.showMenu'))
+    // `ccg menu` is documented; cac 7 rejects it as an unused arg without the alias.
+    .alias('menu')
     .option('--lang, -l <lang>', `${i18n.t('cli:help.optionDescriptions.displayLanguage')} (zh-CN, en)`)
     .action(async (options: CliOptions) => {
       if (options.lang) {

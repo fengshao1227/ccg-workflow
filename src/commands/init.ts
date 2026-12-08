@@ -210,7 +210,7 @@ export async function init(options: InitOptions = {}): Promise<void> {
     else {
       // First time user: ask for language
       const { selectedLang } = await inquirer.prompt([{
-        type: 'list',
+        type: 'select',
         name: 'selectedLang',
         message: '选择语言 / Select language',
         choices: [
@@ -387,7 +387,7 @@ export async function init(options: InitOptions = {}): Promise<void> {
       console.log()
 
       const { apiProvider } = await inquirer.prompt([{
-        type: 'list',
+        type: 'select',
         name: 'apiProvider',
         message: i18n.t('init:api.providerPrompt'),
         choices: [
@@ -494,7 +494,7 @@ export async function init(options: InitOptions = {}): Promise<void> {
       console.log()
 
       const { selectedFrontend } = await inquirer.prompt([{
-        type: 'list',
+        type: 'select',
         name: 'selectedFrontend',
         message: i18n.t('init:model.selectFrontend'),
         choices: [
@@ -516,7 +516,7 @@ export async function init(options: InitOptions = {}): Promise<void> {
         return 'cancel'
 
       const { selectedBackend } = await inquirer.prompt([{
-        type: 'list',
+        type: 'select',
         name: 'selectedBackend',
         message: i18n.t('init:model.selectBackend'),
         choices: [
@@ -540,7 +540,7 @@ export async function init(options: InitOptions = {}): Promise<void> {
 
       if (selectedFrontend === 'gemini' || selectedBackend === 'gemini') {
         const { selectedGeminiModel } = await inquirer.prompt([{
-          type: 'list',
+          type: 'select',
           name: 'selectedGeminiModel',
           message: i18n.t('init:model.selectGeminiModel'),
           choices: [
@@ -574,7 +574,7 @@ export async function init(options: InitOptions = {}): Promise<void> {
 
       if (selectedFrontend === 'kimi' || selectedBackend === 'kimi') {
         const { selectedKimiModel } = await inquirer.prompt([{
-          type: 'list',
+          type: 'select',
           name: 'selectedKimiModel',
           message: i18n.t('init:model.selectKimiModel'),
           choices: [
@@ -601,7 +601,7 @@ export async function init(options: InitOptions = {}): Promise<void> {
 
       if (selectedFrontend === 'grok' || selectedBackend === 'grok') {
         const { selectedGrokModel } = await inquirer.prompt([{
-          type: 'list',
+          type: 'select',
           name: 'selectedGrokModel',
           message: i18n.t('init:model.selectGrokModel'),
           choices: [
@@ -642,7 +642,7 @@ export async function init(options: InitOptions = {}): Promise<void> {
       // Pre-step gate: since the main prompt is a checkbox (can't embed
       // navigation sentinels cleanly), ask a single-choice list first.
       const { gate } = await inquirer.prompt([{
-        type: 'list',
+        type: 'select',
         name: 'gate',
         message: i18n.t('init:mcp.gatePrompt'),
         choices: [
@@ -766,7 +766,7 @@ export async function init(options: InitOptions = {}): Promise<void> {
             default: '',
           },
           {
-            type: 'list',
+            type: 'select',
             name: 'includeSnippets',
             message: i18n.t('init:mcp.fcSnippetMode'),
             choices: [
@@ -828,7 +828,7 @@ export async function init(options: InitOptions = {}): Promise<void> {
       console.log()
 
       const { perfMode } = await inquirer.prompt([{
-        type: 'list',
+        type: 'select',
         name: 'perfMode',
         message: i18n.t('init:perf.selectMode'),
         choices: [
@@ -848,7 +848,7 @@ export async function init(options: InitOptions = {}): Promise<void> {
 
       // Version mode: v3 (smart entry + engine) or legacy (all 30 commands)
       const { versionMode } = await inquirer.prompt([{
-        type: 'list',
+        type: 'select',
         name: 'versionMode',
         message: '安装模式',
         choices: [
@@ -874,7 +874,7 @@ export async function init(options: InitOptions = {}): Promise<void> {
       }
       if (requestedSkills === undefined) {
         const { skillsMode } = await inquirer.prompt([{
-          type: 'list',
+          type: 'select',
           name: 'skillsMode',
           message: language === 'zh-CN' ? '原生 Skills 安装方式' : 'Native Skills installation',
           choices: [
@@ -958,7 +958,7 @@ export async function init(options: InitOptions = {}): Promise<void> {
       console.log()
 
       const { action } = await inquirer.prompt([{
-        type: 'list',
+        type: 'select',
         name: 'action',
         message: i18n.t('init:summaryMenu.prompt'),
         choices: [

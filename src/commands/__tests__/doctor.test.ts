@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest'
 import type { DoctorDependencies } from '../../utils/doctor-checks'
 import fs from 'fs-extra'
 import { tmpdir } from 'node:os'
@@ -10,7 +11,7 @@ import { collectDoctorReport } from '../../utils/doctor-checks'
 import { installSkills } from '../../utils/skill-manager'
 
 let home: string
-let exec: ReturnType<typeof vi.fn>
+let exec: Mock<NonNullable<DoctorDependencies['exec']>>
 const hookFiles = ['task-utils.js', 'workflow-state.js', 'session-start.js', 'subagent-context.js', 'skill-router.js']
 const hookEvents = { UserPromptSubmit: ['workflow-state.js', 'skill-router.js'], SessionStart: ['session-start.js'], PreToolUse: ['subagent-context.js'] }
 function deps(extra: DoctorDependencies = {}): DoctorDependencies {

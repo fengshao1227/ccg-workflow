@@ -59,7 +59,7 @@ export function registerSkillCommands(cli: CAC): void {
 /** Changes only native entries recorded by this manager; legacy CCG skills remain intact. */
 export async function manageSkillsMenu(options: SkillManagerOptions = {}): Promise<void> {
   const answer = await inquirer.prompt<{ target: SkillTarget }>([{
-    type: 'list', name: 'target', message: '选择 Skills 使用端', default: options.target ?? 'claude',
+    type: 'select', name: 'target', message: '选择 Skills 使用端', default: options.target ?? 'claude',
     choices: [{ name: 'Claude Code', value: 'claude' }, { name: 'Codex', value: 'codex' }],
   }])
   const paths = { ...options, target: answer.target }
