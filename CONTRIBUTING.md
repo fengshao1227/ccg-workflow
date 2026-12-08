@@ -6,7 +6,7 @@ Thanks for your interest in contributing to CCG! This guide will help you get st
 
 ### Prerequisites
 
-- Node.js 20+
+- Node.js 22.22.2+ (or 24.15+ / 26+; matches `engines` in `package.json`)
 - pnpm (`npm install -g pnpm`)
 - Go 1.21+ (only for `codeagent-wrapper` changes)
 
@@ -20,10 +20,9 @@ cd ccg-workflow/skills-v2
 # Install dependencies
 pnpm install
 
-# Build
+# Type-check, build and test (there is no lint step)
+pnpm typecheck
 pnpm build
-
-# Run tests
 pnpm test
 ```
 
@@ -36,12 +35,14 @@ skills-v2/
 │   ├── commands/           # CLI commands (init, update, menu, etc.)
 │   └── utils/              # Shared utilities
 ├── templates/              # Installed to ~/.claude/
-│   ├── commands/           # 26 slash command templates (.md)
-│   ├── prompts/            # Expert prompts (codex/ + gemini/)
-│   └── skills/             # Quality gates + orchestration
+│   ├── commands/           # 12 core slash commands + agents/
+│   ├── commands-legacy/    # 18 optional legacy commands
+│   ├── hooks/              # Claude Code hook scripts
+│   ├── prompts/            # Expert prompts, one folder per backend (7)
+│   └── skills/             # Skills; also the native plugin root
 ├── codeagent-wrapper/      # Go binary source
-├── tests/                  # Vitest test files
-└── bin/                    # Build output + pre-compiled binaries
+├── dsh-ccg/                # DeepSeek Harness plugin (node --test)
+└── bin/                    # CLI entry (ccg.mjs); wrapper binaries come from GitHub Releases
 ```
 
 ### Key Files
@@ -52,7 +53,8 @@ skills-v2/
 | `src/utils/config.ts` | Configuration management |
 | `src/utils/mcp.ts` | MCP tool integration |
 | `templates/commands/*.md` | Slash command templates |
-| `templates/prompts/` | Expert prompts for Codex/Gemini |
+| `templates/prompts/` | Expert prompts for each backend |
+| `.claude-plugin/marketplace.json` | Native plugin manifest; a new skill folder must be reachable from its `skills` list |
 
 ## How to Contribute
 
@@ -67,7 +69,7 @@ skills-v2/
 1. Fork the repository
 2. Create a feature branch: `git checkout -b feat/your-feature`
 3. Make your changes
-4. Run tests: `pnpm test`
+4. Type-check and test: `pnpm typecheck && pnpm test`
 5. Build: `pnpm build`
 6. Commit with conventional format: `git commit -m "feat: add something"`
 7. Push and create a Pull Request
@@ -89,7 +91,7 @@ We use [Conventional Commits](https://www.conventionalcommits.org/):
 
 - **TypeScript**: Follow existing patterns in `src/`
 - **Templates**: Markdown files in `templates/commands/` — use `{{VARIABLE}}` for template variables
-- **Tests**: Use Vitest, place tests in `tests/` mirroring `src/` structure
+- **Tests**: Use Vitest, place tests in a `__tests__/` folder next to the code (e.g. `src/utils/__tests__/`)
 - **Metrics**: Function complexity < 10, single function < 50 lines, single file < 500 lines
 
 ### What Makes a Good PR
