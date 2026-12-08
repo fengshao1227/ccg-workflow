@@ -2,8 +2,8 @@
 
 > [根目录](../CLAUDE.md) > **codeagent-wrapper**
 
-**Last Updated**: 2026-08-29
-**Binary Version**: v5.16.1
+**Last Updated**: 2026-12-08
+**Binary Version**: v5.17.0
 **Go Version**: 1.21+（`go.mod:1`）
 
 ---
@@ -25,10 +25,10 @@
 
 ```bash
 # 单任务模式（新会话）
-codeagent-wrapper [--backend <codex|gemini|claude>] "任务文本" [工作目录]
+codeagent-wrapper [--backend <codex|claude|antigravity|gemini|grok|kimi|opencode>] [--model [<backend>=]<id>] [--effort [<backend>=]<level>] "任务文本" [工作目录]
 
 # stdin 模式（处理含换行/特殊字符的任务）
-codeagent-wrapper [--backend <codex|gemini|claude>] - [工作目录] <<'EOF'
+codeagent-wrapper [--backend <codex|claude|antigravity|gemini|grok|kimi|opencode>] - [工作目录] <<'EOF'
 任务文本
 EOF
 
@@ -37,7 +37,8 @@ codeagent-wrapper resume <session_id> "任务文本" [工作目录]
 codeagent-wrapper resume <session_id> - [工作目录]
 
 # 并行模式（从 stdin 读取多任务配置）
-codeagent-wrapper --parallel [--backend <name>] [--full-output] < tasks.txt
+codeagent-wrapper --parallel [--backend <name>] [--model …] [--effort …] [--full-output] < tasks.txt
+codeagent-wrapper --parallel - <工作目录> <<'EOF'   # 5.17.0 起接受（引擎模板这样写，以前直接失败）
 
 # 其他
 codeagent-wrapper --version
@@ -48,14 +49,17 @@ codeagent-wrapper --cleanup
 
 | Flag | 说明 | 默认值 |
 |------|------|--------|
-| `--backend <name>` | 指定后端：`codex`、`gemini`、`claude` | `codex` |
-| `--gemini-model <name>` | Gemini 型号（仅 gemini 后端有效） | 空（后端默认） |
+| `--backend <name>` | 指定后端：`codex`、`claude`、`antigravity`（别名 `agy`）、`gemini`、`grok`、`kimi`、`opencode` | `codex` |
+| `--model [<backend>=]<id>` | 模型（5.17.0）。带 `<backend>=` 前缀时只在该后端运行时生效，可重复，所以运行时才定后端的模板行可以把所有候选的值都带上 | 空（CLI 默认） |
+| `--effort [<backend>=]<level>` | 推理强度（5.17.0），按后端校验；不认识的级别记日志后丢弃，不报错 | 空（CLI 默认） |
+| `--review-effort [<backend>=]<level>` | 任务加载 reviewer 角色（`ROLE_FILE: …/reviewer.md`）时代替 `--effort` | 空 |
+| `--gemini-model` / `--grok-model` / `--kimi-model` / `--opencode-model <name>` | 旧的按后端型号参数，等同 `--model <后端>=<name>`；5.17.0 起 `--parallel` 下也生效（以前被丢弃） | 空 |
 | `--progress` | 向 stderr 输出紧凑进度行 | 关 |
 | `--with-mcp` | 让子代理加载 MCP servers。默认跳过：grok/kimi 走影子 HOME（v3.3.0），codex 注入 `-c mcp_servers={}`、gemini 注入哨兵 allowlist（v5.15.0）。⚠ **见下方「谁必须开这个 flag」** | 关 |
 | `--lite` / `-L` | 精简模式：关闭 Web UI，加快响应 | 关 |
 | `--parallel` | 并行模式，从 stdin 读取多任务配置 | — |
 | `--full-output` | 并行模式输出完整消息（传统模式） | 关（默认摘要） |
-| `--skip-permissions` | 跳过权限提示（claude 后端） | 关 |
+| `--skip-permissions` | 跳过权限提示。claude 后端本来就恒定绕过；agy 默认已加 `--dangerously-skip-permissions`，设了 `CODEAGENT_AGY_REQUIRE_APPROVAL=1` 时可用它强制加回。5.17.0 起才真正传到后端进程（以前只到启动时的 Command 行） | 关 |
 | `--version` / `-v` | 打印版本 | — |
 | `--help` / `-h` | 打印帮助 | — |
 | `--cleanup` | 清理过期日志文件 | — |
@@ -75,6 +79,19 @@ v3.6.0 改了默认值而没人给它传 flag，于是它连续两天在要求�
 wrapper 的默认值住在 Go 里，依赖它的假设住在 Markdown 里，除了
 `src/utils/__tests__/subagent-mcp.test.ts` 没有任何东西能把两半连起来。
 
+**模型 / effort 映射**（`model_options.go`、`backend.go`）：
+
+| 后端 | 模型参数 | effort 参数 | 可用 effort |
+|------|---------|-------------|-------------|
+| codex | `-m` | `-c model_reasoning_effort=` | none / minimal / low / medium / high / xhigh / max / ultra |
+| claude | `--model` | `--effort` | low / medium / high / xhigh / max |
+| antigravity | `--model` | `--effort` | low / medium / high / xhigh / max |
+| grok | `-m` | `--reasoning-effort` | none / minimal / low / medium / high / xhigh / max |
+| opencode | `-m` | `--variant` | 由 provider 决定，只校验格式 |
+| gemini / kimi | `-m` | 无（记日志后忽略） | — |
+
+优先级：任务块的 `model:` / `effort:` 行 > 带前缀或不带前缀的命令行参数 > 旧的按后端参数和 `GEMINI_MODEL` 等环境变量 > `CODEAGENT_MODEL` / `CODEAGENT_EFFORT`。TS 侧 `src/utils/backend-models.ts` 的 `BACKEND_EFFORTS` 要和 Go 侧保持一致。
+
 目前需要开的只有 codex-exec 的**三处执行者调用**；同文件的审核调用（只读 git
 diff、明令禁改文件）与修正调用（按 file:line 改）**不开**，开了纯属白付开销。
 
@@ -89,9 +106,12 @@ diff、明令禁改文件）与修正调用（按 file:line 改）**不开**，�
 | `CODEAGENT_LITE_MODE` | 精简模式 | false |
 | `CODEAGENT_BROWSER` | Web UI 打开方式：`default` 开系统浏览器，`builtin` 不开 | default |
 | `CODEAGENT_AGY_SETTINGS` | 作为 `--settings` 传给 agy 的配置文件（agy 1.4.7 还没有这个参数） | 空 |
+| `CODEAGENT_AGY_REQUIRE_APPROVAL` | 设为 1 时不给 agy 传 `--dangerously-skip-permissions`。5.17.0 起默认传：agy 1.5.7+ 无头运行就是 Auto 模式，`-p` 下需要确认的操作一律拒绝（#172）；agy 自己的命令黑名单和显式 deny 规则照样生效 | false |
+| `CODEAGENT_MODEL` | 没有任何模型参数时的兜底模型 | 空 |
+| `CODEAGENT_EFFORT` | 没有 `--effort` 时的兜底推理强度 | 空 |
 | `CODEAGENT_POST_MESSAGE_DELAY` | agent_message 后等待秒数（0-60） | 5s |
 | `CODEAGENT_MAX_PARALLEL_WORKERS` | 并行 worker 上限（0=不限） | 0 |
-| `GEMINI_MODEL` | Gemini 型号（低优先级，CLI 参数覆盖） | 空 |
+| `GEMINI_MODEL` / `GROK_MODEL` / `KIMI_MODEL` / `OPENCODE_MODEL` | 各后端型号（低优先级，CLI 参数覆盖） | 空 |
 
 ### 退出码
 
@@ -151,6 +171,8 @@ Gemini 平台差异（`executor.go:864`）：
 id: task-a
 workdir: /path/to/project
 backend: codex
+model: gpt-6.2-sol        # 可选（5.17.0），优先于命令行参数
+effort: high              # 可选（5.17.0）
 dependencies: task-b,task-c
 ---CONTENT---
 任务内容文本
@@ -299,8 +321,8 @@ bash build-all.sh
 
 | 文件 | 位置 | 当前值 |
 |------|------|--------|
-| `codeagent-wrapper/main.go` | `version = "..."` （`main.go:17`） | `5.16.1` |
-| `src/utils/installer.ts` | `EXPECTED_BINARY_VERSION = '...'` | `5.16.1` |
+| `codeagent-wrapper/main.go` | `version = "..."` （`main.go:17`） | `5.17.0` |
+| `src/utils/installer.ts` | `EXPECTED_BINARY_VERSION = '...'` | `5.17.0` |
 
 两边不一致的后果：用户运行 `npx ccg-workflow update` 时无法触发 binary 重新下载，继续使用旧版 binary。
 
@@ -373,4 +395,4 @@ var (
 ---
 
 **扫描覆盖率**: 95%+
-**最后更新**: 2026-04-10
+**最后更新**: 2026-12-08
