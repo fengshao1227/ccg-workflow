@@ -3,10 +3,10 @@ import { homedir } from 'node:os'
 import ansis from 'ansis'
 import fs from 'fs-extra'
 import { basename, join } from 'pathe'
-import { getLegacyCommandIds, getWorkflowById } from './installer-data'
+import { getAllCommandIds, getLegacyCommandIds, getWorkflowById } from './installer-data'
 import { mergeCcgHooks, readHooksJson, trustCcgCodexHooks, uninstallCcgCodexHooks } from './codex-hook-trust'
 import { configureAllSponsorsForCodex, removeAllSponsorsFromCodex } from './installer-codex-api'
-import { PACKAGE_ROOT, injectConfigVariables, injectHookConfig, replaceHomePathsInTemplate } from './installer-template'
+import { PACKAGE_ROOT, detectInstalledMcpServers, injectConfigVariables, injectHookConfig, isMcpAvailable, replaceHomePathsInTemplate } from './installer-template'
 import { readCcgConfig } from './config'
 import { installSkillCommands } from './skill-registry'
 import { syncSkills, installedNames, removeSkills } from './skill-manager'
@@ -112,9 +112,19 @@ interface InstallConfig {
   }
   liteMode: boolean
   mcpProvider: string
+  /** MCP server ids Claude Code will have; undefined = unknown (keep every MCP mention). */
+  mcpServers?: readonly string[]
   skipImpeccable?: boolean
   skillsProfile?: string[]
   skillsMode?: 'legacy' | 'native'
+}
+
+/** Server id each code-search provider registers in ~/.claude.json. */
+const SEARCH_PROVIDER_SERVER: Record<string, string> = {
+  'ace-tool': 'ace-tool',
+  'ace-tool-rs': 'ace-tool',
+  'fast-context': 'fast-context',
+  'contextweaver': 'contextweaver',
 }
 
 interface InstallContext {
@@ -222,7 +232,7 @@ async function copyMdTemplates(
   ctx: InstallContext,
   srcDir: string,
   destDir: string,
-  options: { inject?: boolean } = {},
+  options: { inject?: boolean, exclude?: readonly string[] } = {},
 ): Promise<string[]> {
   const installed: string[] = []
   if (!(await fs.pathExists(srcDir))) {
@@ -234,7 +244,7 @@ async function copyMdTemplates(
   await fs.ensureDir(destDir)
   const files = await fs.readdir(srcDir)
   for (const file of files) {
-    if (!file.endsWith('.md')) continue
+    if (!file.endsWith('.md') || options.exclude?.includes(file)) continue
     const destFile = join(destDir, file)
     if (ctx.force || !(await fs.pathExists(destFile))) {
       let content = await fs.readFile(join(srcDir, file), 'utf-8')
@@ -570,6 +580,9 @@ export async function installCodexMode(): Promise<{ success: boolean, message: s
       routing: config?.routing as any,
       liteMode: config?.performance?.liteMode || false,
       mcpProvider: config?.mcp?.provider || 'skip',
+      // Same inventory Claude-side templates use; syncMcpToCodex mirrors the
+      // CCG-managed subset of it into ~/.codex/config.toml.
+      mcpServers: await detectInstalledMcpServers(),
     }
 
     const configSrc = join(codexTemplateDir, 'config.toml')
@@ -756,6 +769,31 @@ async function _installCodexFilesInternal(ctx: InstallContext): Promise<void> {
   }
 }
 
+const CODEGRAPH_RULE = 'ccg-codegraph.md'
+
+/**
+ * ccg-codegraph.md is the usage guide for the codegraph MCP server, so it is
+ * only installed when that server is (or may be) present. When codegraph is
+ * known to be absent, a copy is removed only if it is byte-identical to what
+ * CCG would write now — an edited copy is the user's and stays.
+ */
+async function syncCodegraphRule(templateDir: string, installDir: string, mcpServers: readonly string[] | undefined, force: boolean): Promise<'written' | 'removed' | null> {
+  const src = join(templateDir, 'rules', CODEGRAPH_RULE)
+  const dest = join(installDir, 'rules', CODEGRAPH_RULE)
+  if (!(await fs.pathExists(src))) return null
+  const rendered = replaceHomePathsInTemplate(await fs.readFile(src, 'utf-8'), installDir)
+  if (isMcpAvailable('codegraph', mcpServers, '')) {
+    if (!force && await fs.pathExists(dest)) return null
+    await fs.outputFile(dest, rendered, 'utf-8')
+    return 'written'
+  }
+  if (await fs.pathExists(dest) && await fs.readFile(dest, 'utf-8') === rendered) {
+    await fs.remove(dest)
+    return 'removed'
+  }
+  return null
+}
+
 /**
  * Install rule .md files from templates/rules/ → ~/.claude/rules/
  */
@@ -765,7 +803,10 @@ async function installRuleFiles(ctx: InstallContext): Promise<void> {
       ctx,
       join(ctx.templateDir, 'rules'),
       join(ctx.installDir, 'rules'),
+      { exclude: [CODEGRAPH_RULE] },
     )
+    if (await syncCodegraphRule(ctx.templateDir, ctx.installDir, ctx.config.mcpServers, ctx.force) === 'written')
+      installed.push(CODEGRAPH_RULE)
     if (ctx.config.skillsProfile !== undefined) {
       const rules = generateNativeSkillRules(ctx.config.skillsProfile, ctx.installDir)
       for (const file of ['ccg-skills.md', 'ccg-skill-routing.md']) {
@@ -1127,11 +1168,20 @@ export async function installWorkflows(
     }
     liteMode?: boolean
     mcpProvider?: string
+    /**
+     * MCP servers the caller installs AFTER this call in the same run (init
+     * writes templates first). Merged with what ~/.claude.json already has.
+     */
+    plannedMcpServers?: string[]
+    /** Explicit MCP inventory; skips detection. undefined = detect. */
+    mcpServers?: readonly string[]
     skipImpeccable?: boolean
     skillsProfile?: string[]
     skillsMode?: 'legacy' | 'native'
   },
 ): Promise<InstallResult> {
+  const mcpProvider = config?.mcpProvider || 'fast-context'
+  const plannedMcp = [...(config?.plannedMcpServers ?? []), ...(SEARCH_PROVIDER_SERVER[mcpProvider] ? [SEARCH_PROVIDER_SERVER[mcpProvider]] : [])]
   const ctx: InstallContext = {
     installDir,
     force,
@@ -1143,7 +1193,8 @@ export async function installWorkflows(
         review: { models: ['codex', 'antigravity'] },
       },
       liteMode: config?.liteMode || false,
-      mcpProvider: config?.mcpProvider || 'fast-context',
+      mcpProvider,
+      mcpServers: config?.mcpServers ?? await detectInstalledMcpServers(plannedMcp),
       skipImpeccable: config?.skipImpeccable || false,
       skillsProfile: config?.skillsMode === 'legacy' ? undefined : config?.skillsProfile,
       skillsMode: config?.skillsMode,
@@ -1203,6 +1254,64 @@ export async function installWorkflows(
   if (ctx.result.errors.length > 0) ctx.result.success = false
   ctx.result.configPath = join(installDir, 'commands', 'ccg')
   return ctx.result
+}
+
+/**
+ * Re-render the installed files whose content depends on which MCP servers
+ * exist: templates with `ccg:if-mcp` blocks and the codegraph rule. Meant for
+ * `ccg config mcp` after it adds or removes a server. Only files that are
+ * already installed are rewritten; hooks, settings, skills and the binary are
+ * not touched, so this is far cheaper and safer than a full reinstall.
+ */
+export async function refreshMcpDependentFiles(options: {
+  installDir?: string
+  config?: Awaited<ReturnType<typeof readCcgConfig>>
+  mcpServers?: readonly string[]
+} = {}): Promise<{ refreshed: string[], errors: string[] }> {
+  const result = { refreshed: [] as string[], errors: [] as string[] }
+  const config = options.config !== undefined ? options.config : await readCcgConfig()
+  if (!config) return result // not installed through the CCG CLI
+  const installDir = options.installDir ?? join(homedir(), '.claude')
+  const templateDir = join(PACKAGE_ROOT, 'templates')
+  const inject = {
+    routing: config.routing as InstallConfig['routing'],
+    liteMode: config.performance?.liteMode || false,
+    mcpProvider: config.mcp?.provider || 'fast-context',
+    mcpServers: options.mcpServers ?? await detectInstalledMcpServers(),
+  }
+  const legacyIds = new Set(getLegacyCommandIds())
+  const targets: Array<[src: string, rel: string]> = []
+  for (const id of getAllCommandIds()) {
+    for (const cmd of getWorkflowById(id)?.commands ?? [])
+      targets.push([join(templateDir, legacyIds.has(id) ? 'commands-legacy' : 'commands', `${cmd}.md`), `commands/ccg/${cmd}.md`])
+  }
+  const agentsSrc = join(templateDir, 'commands', 'agents')
+  for (const file of await fs.pathExists(agentsSrc) ? await fs.readdir(agentsSrc) : [])
+    if (file.endsWith('.md')) targets.push([join(agentsSrc, file), `agents/ccg/${file}`])
+
+  for (const [src, rel] of targets) {
+    const dest = join(installDir, rel)
+    try {
+      if (!(await fs.pathExists(src)) || !(await fs.pathExists(dest))) continue
+      const template = await fs.readFile(src, 'utf-8')
+      if (!template.includes('<!-- ccg:if-mcp ')) continue
+      const content = replaceHomePathsInTemplate(injectConfigVariables(template, inject), installDir)
+      if (content === await fs.readFile(dest, 'utf-8')) continue
+      await fs.writeFile(dest, content, 'utf-8')
+      result.refreshed.push(rel)
+    }
+    catch (error) {
+      result.errors.push(`${rel}: ${error}`)
+    }
+  }
+  try {
+    const rule = await syncCodegraphRule(templateDir, installDir, inject.mcpServers, false)
+    if (rule) result.refreshed.push(`rules/${CODEGRAPH_RULE} (${rule})`)
+  }
+  catch (error) {
+    result.errors.push(`rules/${CODEGRAPH_RULE}: ${error}`)
+  }
+  return result
 }
 
 // ═══════════════════════════════════════════════════════
