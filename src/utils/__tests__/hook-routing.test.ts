@@ -32,12 +32,22 @@ describe('installed model-action Hook', () => {
       frontend: { primary: 'grok' }, backend: { primary: 'opencode' },
       grokModel: 'grok-example', opencodeModel: 'deepseek/model-example',
     }, liteMode: true }, '双模型审查')
-    expect(context).toContain('--backend grok --grok-model \'grok-example\'')
-    expect(context).toContain('--backend opencode --opencode-model \'deepseek/model-example\'')
+    // Flags come pre-validated (strict charset) from the installer, unquoted.
+    expect(context).toContain('--backend grok --grok-model grok-example')
+    expect(context).toContain('--backend opencode --opencode-model deepseek/model-example')
     expect(context).toContain("O'\\''Neil")
     expect(context).toContain('--progress --lite')
     expect(context).not.toContain('--backend codex')
     expect(context).not.toMatch(/\{\{[A-Z_]+\}\}/)
+  })
+
+  it('passes per-backend model and effort flags from config', async () => {
+    const { context } = await runHook({ routing: {
+      frontend: { primary: 'antigravity' }, backend: { primary: 'codex' },
+      models: { codex: { model: 'gpt-6.2-sol', effort: 'high' }, antigravity: { effort: 'low' } },
+    } }, '双模型审查')
+    expect(context).toContain('--backend codex --model codex=gpt-6.2-sol --effort codex=high')
+    expect(context).toContain('--backend antigravity --effort antigravity=low')
   })
 
   it('does not spend two calls on one configured backend', async () => {

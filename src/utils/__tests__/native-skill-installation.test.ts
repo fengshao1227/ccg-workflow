@@ -15,7 +15,7 @@ async function setup() {
   directories.push(root)
   await fs.ensureDir(join(root, 'bin'))
   const binary = join(root, 'bin', 'codeagent-wrapper')
-  await fs.writeFile(binary, '#!/usr/bin/env node\nconsole.log("codeagent-wrapper version 5.16.0")\n', { mode: 0o755 })
+  await fs.writeFile(binary, '#!/usr/bin/env node\nconsole.log("codeagent-wrapper version 5.16.1")\n', { mode: 0o755 })
   return root
 }
 
@@ -38,7 +38,7 @@ describe('native skill integration', () => {
     expect(knowledgeRules).not.toContain('domains/development')
     const hook = join(root, 'hooks', 'ccg', 'skill-router.js')
     const output = execFileSync(process.execPath, [hook], { input: JSON.stringify({ prompt: '双模型审查' }), encoding: 'utf8' })
-    expect(JSON.parse(output).hookSpecificOutput.additionalContext).toContain("--opencode-model 'deepseek/model-example'")
+    expect(JSON.parse(output).hookSpecificOutput.additionalContext).toContain('--opencode-model deepseek/model-example')
     await fs.ensureDir(join(root, 'skills', 'my-own-skill'))
     await fs.writeFile(join(root, 'skills', 'my-own-skill', 'SKILL.md'), 'personal')
     const removed = await uninstallWorkflows(root)

@@ -51,7 +51,20 @@ const SECURITY_RULES = [
     extensions: [
       '.py', '.js', '.ts', '.go', '.java', '.php',
       '.rb', '.yaml', '.yml', '.json', '.env',
+      '.ps1', '.psm1', '.psd1',
     ],
+    message: '可能存在硬编码密钥/密码',
+    recommendation: '使用环境变量或密钥管理服务',
+  },
+  {
+    // cmd/bat: `set NAME=value` has no quotes, so the rule above never fires.
+    // Values that are only a %VAR% / !VAR! / %1 reference and `set /p` prompts
+    // are not secrets.
+    id: 'HARDCODED_SECRET_BATCH', category: '敏感信息',
+    severity: 'high',
+    pattern: /^\s*@?set\s+"?\w*(password|passwd|pwd|secret|api_key|apikey|token|auth_token)\s*=\s*[^\s"%!][^"%!\r\n]{7,}/i,
+    excludePattern: /(example|placeholder|changeme|xxx|your[_-]|TODO|FIXME|<.*>|\*{3,})/i,
+    extensions: ['.cmd', '.bat'],
     message: '可能存在硬编码密钥/密码',
     recommendation: '使用环境变量或密钥管理服务',
   },
@@ -156,7 +169,14 @@ const SECURITY_RULES = [
 const CODE_EXTENSIONS = new Set([
   '.py', '.js', '.ts', '.jsx', '.tsx', '.go',
   '.java', '.php', '.rb', '.yaml', '.yml', '.json',
+  '.ps1', '.psm1', '.psd1', '.cmd', '.bat',
 ]);
+const BATCH_EXTENSIONS = new Set(['.cmd', '.bat']);
+
+// cmd/bat comments: `::`, and REM in any case, optionally `@`-prefixed.
+function isBatchComment(stripped) {
+  return stripped.startsWith('::') || /^@?rem(\s|\.|$)/i.test(stripped);
+}
 const DEFAULT_EXCLUDES = [
   '.git', 'node_modules', '__pycache__', '.venv', 'venv',
   'dist', 'build', '.tox', 'tests', 'test', '__tests__', 'spec',
@@ -178,7 +198,8 @@ function scanFile(filePath, rules) {
       const stripped = line.trim();
       const isComment = stripped.startsWith('#') ||
         stripped.startsWith('//') || stripped.startsWith('*') ||
-        stripped.startsWith('/*');
+        stripped.startsWith('/*') ||
+        (BATCH_EXTENSIONS.has(ext) && isBatchComment(stripped));
       if (isComment) continue;
       const ruleDefRe = /^\s*(id|pattern|severity|message|recommendation|extensions|excludePattern|category)\s*:/;
       if (ruleDefRe.test(stripped)) continue;

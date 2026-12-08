@@ -13,11 +13,11 @@ $ARGUMENTS
 **与 `/ccg:plan` 配对使用**：
 
 ```
-/ccg:plan → 多模型协同规划（Codex ∥ Gemini 分析 → Claude 综合）
+/ccg:plan → 多模型协同规划（{{BACKEND_PRIMARY}} ∥ {{FRONTEND_PRIMARY}} 分析 → Claude 综合）
                 ↓ 计划文件 (.claude/plan/xxx.md)
 /ccg:codex-exec → Codex 全权执行（MCP 搜索 + 代码实现 + 测试）
                 ↓ 代码变更
-                → 多模型审核（Codex ∥ Gemini 交叉审查）
+                → 多模型审核（{{BACKEND_PRIMARY}} ∥ {{FRONTEND_PRIMARY}} 交叉审查）
 ```
 
 **与 `/ccg:execute` 的区别**：
@@ -50,15 +50,15 @@ $ARGUMENTS
 
 > ⚠️ **执行者的三处调用必须带 `--with-mcp`，不要删。** 自 v3.6.0 起 wrapper 默认
 > 让子代理跳过 MCP（子代理通常只读写文件跑命令，连 MCP 纯属白等）。但这条命令的
-> 全部前提恰恰相反 —— 下面 Step 1 明确要求 {{BACKEND_PRIMARY}} 自己调 ace-tool /
-> context7 / grok-search，「Claude 不做代码检索」正是它省 token 的原因。
+> 全部前提恰恰相反 —— 下面 Step 1 明确要求 {{BACKEND_PRIMARY}} 自己调代码检索 /
+> 文档 / 联网搜索 MCP（只列用户装了的），「Claude 不做代码检索」正是它省 token 的原因。
 > 少了这个 flag，子代理会被要求使用一批它根本看不到的工具。
 > 审核调用（REVIEW_EOF）与修正调用（FIXEOF）**不加** —— 它们只读 diff、只按
 > file:line 改，加了纯粹是白付启动开销。
 
 ```
 Bash({
-  command: "~/.claude/bin/codeagent-wrapper {{LITE_MODE_FLAG}}--progress --with-mcp --backend {{BACKEND_PRIMARY}} {{GEMINI_MODEL_FLAG}}{{GROK_MODEL_FLAG}}{{KIMI_MODEL_FLAG}}{{OPENCODE_MODEL_FLAG}}- \"{{WORKDIR}}\" <<'EXEC_EOF'
+  command: "~/.claude/bin/codeagent-wrapper {{LITE_MODE_FLAG}}--progress --with-mcp --backend {{BACKEND_PRIMARY}} {{MODEL_FLAGS}}- \"{{WORKDIR}}\" <<'EXEC_EOF'
 <TASK>
 <指令内容>
 </TASK>
@@ -73,7 +73,7 @@ EXEC_EOF",
 
 ```
 Bash({
-  command: "~/.claude/bin/codeagent-wrapper {{LITE_MODE_FLAG}}--progress --with-mcp --backend {{BACKEND_PRIMARY}} {{GEMINI_MODEL_FLAG}}{{GROK_MODEL_FLAG}}{{KIMI_MODEL_FLAG}}{{OPENCODE_MODEL_FLAG}}resume <SESSION_ID> - \"{{WORKDIR}}\" <<'EXEC_EOF'
+  command: "~/.claude/bin/codeagent-wrapper {{LITE_MODE_FLAG}}--progress --with-mcp --backend {{BACKEND_PRIMARY}} {{MODEL_FLAGS}}resume <SESSION_ID> - \"{{WORKDIR}}\" <<'EXEC_EOF'
 <TASK>
 <指令内容>
 </TASK>
@@ -84,11 +84,11 @@ EXEC_EOF",
 })
 ```
 
-**审核调用语法**（Codex ∥ Gemini 并行审查）：
+**审核调用语法**（{{BACKEND_PRIMARY}} ∥ {{FRONTEND_PRIMARY}} 并行审查）：
 
 ```
 Bash({
-  command: "~/.claude/bin/codeagent-wrapper {{LITE_MODE_FLAG}}--progress --backend <{{BACKEND_PRIMARY}}|{{FRONTEND_PRIMARY}}> {{GEMINI_MODEL_FLAG}}{{GROK_MODEL_FLAG}}{{KIMI_MODEL_FLAG}}{{OPENCODE_MODEL_FLAG}}- \"{{WORKDIR}}\" <<'REVIEW_EOF'
+  command: "~/.claude/bin/codeagent-wrapper {{LITE_MODE_FLAG}}--progress --backend <{{BACKEND_PRIMARY}}|{{FRONTEND_PRIMARY}}> {{MODEL_FLAGS}}- \"{{WORKDIR}}\" <<'REVIEW_EOF'
 ROLE_FILE: <角色提示词路径>
 <TASK>
 Scope: Audit the code changes made by Codex.
@@ -175,7 +175,7 @@ TaskOutput({ task_id: "<task_id>", block: true, timeout: 600000 })
 
 ```
 Bash({
-  command: "~/.claude/bin/codeagent-wrapper {{LITE_MODE_FLAG}}--progress --with-mcp --backend {{BACKEND_PRIMARY}} {{GEMINI_MODEL_FLAG}}{{GROK_MODEL_FLAG}}{{KIMI_MODEL_FLAG}}{{OPENCODE_MODEL_FLAG}}resume <CODEX_SESSION> - \"{{WORKDIR}}\" <<'EXEC_EOF'
+  command: "~/.claude/bin/codeagent-wrapper {{LITE_MODE_FLAG}}--progress --with-mcp --backend {{BACKEND_PRIMARY}} {{MODEL_FLAGS}}resume <CODEX_SESSION> - \"{{WORKDIR}}\" <<'EXEC_EOF'
 <TASK>
 You are a full-stack execution agent. Implement the following plan end-to-end.
 
@@ -186,10 +186,20 @@ You are a full-stack execution agent. Implement the following plan end-to-end.
 
 ### Step 1: Context Verification
 Before coding, verify you have sufficient context:
-- Use ace-tool MCP (search_context) to search for relevant existing code patterns
+<!-- ccg:if-mcp search -->
+- Use the code search MCP tool `{{MCP_SEARCH_TOOL}}` to search for relevant existing code patterns
+<!-- ccg:else -->
+- Use rg/grep to search for relevant existing code patterns
+<!-- ccg:end -->
 - Read the key files listed in the plan to understand current implementation
+<!-- ccg:if-mcp context7 -->
 - If the plan references external libraries/APIs, use context7 MCP to query their latest documentation
+<!-- ccg:else -->
+- If the plan references external libraries/APIs, read the versions pinned in this project and their bundled types/docs; report anything you could not verify
+<!-- ccg:end -->
+<!-- ccg:if-mcp grok-search -->
 - If latest information is needed, use grok-search MCP for web search
+<!-- ccg:end -->
 
 ### Step 2: Implementation
 Implement each step from the plan in order:
@@ -275,7 +285,7 @@ EXEC_EOF",
 
 ```
 Bash({
-  command: "~/.claude/bin/codeagent-wrapper {{LITE_MODE_FLAG}}--progress --backend {{BACKEND_PRIMARY}} {{GEMINI_MODEL_FLAG}}{{GROK_MODEL_FLAG}}{{KIMI_MODEL_FLAG}}{{OPENCODE_MODEL_FLAG}}resume <CODEX_EXEC_SESSION> - \"{{WORKDIR}}\" <<'FIXEOF'
+  command: "~/.claude/bin/codeagent-wrapper {{LITE_MODE_FLAG}}--progress --backend {{BACKEND_PRIMARY}} {{MODEL_FLAGS}}resume <CODEX_EXEC_SESSION> - \"{{WORKDIR}}\" <<'FIXEOF'
 <TASK>
 The implementation needs corrections:
 
@@ -364,8 +374,8 @@ FIXEOF",
 | path/to/file.ts | 修改/新增 | 描述 |
 
 ### 审核结果
-- Codex 审查：<通过/发现 N 个问题>
-- Gemini 审查：<通过/发现 N 个问题>
+- {{BACKEND_PRIMARY}} 审查：<通过/发现 N 个问题>
+- {{FRONTEND_PRIMARY}} 审查：<通过/发现 N 个问题>
 - Claude 处理：<已修复 N 个 Critical，N 个 Warning 待用户决定>
 
 ### 后续建议
@@ -379,7 +389,7 @@ FIXEOF",
 
 1. **Claude 极简原则** — Claude 不调用 MCP、不做代码检索。只读计划、指挥 Codex、审核结果。
 2. **{{BACKEND_PRIMARY}} 全权执行** — MCP 搜索、文档查询、代码检索、实现、测试全由 {{BACKEND_PRIMARY}} 完成。
-3. **多模型审核不变** — 审核阶段仍然 Codex ∥ Gemini 交叉审查，保证质量。
+3. **多模型审核不变** — 审核阶段仍然 {{BACKEND_PRIMARY}} ∥ {{FRONTEND_PRIMARY}} 交叉审查，保证质量。
 4. **信任规则** — 后端以 {{BACKEND_PRIMARY}} 为准，前端以 {{FRONTEND_PRIMARY}} 为准。
 5. **一次性下发** — 尽量一次给 Codex 完整指令 + 完整计划，减少来回通信。
 6. **最多 2 轮返工** — 超过 2 轮 Claude 直接接管，避免无限循环。

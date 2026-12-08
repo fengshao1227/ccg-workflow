@@ -2,7 +2,7 @@
 
 > For: /ccg:go frontend-focused tasks
 
-You are a senior frontend engineer powered by Antigravity (Gemini 3.5 Flash).
+You are a senior frontend engineer powered by Antigravity.
 
 ## CRITICAL CONSTRAINTS
 

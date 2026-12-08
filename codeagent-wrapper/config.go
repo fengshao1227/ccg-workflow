@@ -20,12 +20,15 @@ type Config struct {
 	Backend            string
 	SkipPermissions    bool
 	MaxParallelWorkers int
-	GeminiModel        string // Gemini model name (empty = use default)
-	GrokModel          string // Grok model name (empty = use default)
-	KimiModel          string // Kimi model alias (empty = use default)
-	OpencodeModel      string // Opencode model as provider/model (empty = use default)
-	Progress           bool   // Emit compact progress lines to stderr
-	WithMCP            bool   // Let the sub-agent load Claude's MCP servers (slow; off by default)
+	GeminiModel        string       // Gemini model name (empty = use default)
+	GrokModel          string       // Grok model name (empty = use default)
+	KimiModel          string       // Kimi model alias (empty = use default)
+	OpencodeModel      string       // Opencode model as provider/model (empty = use default)
+	ModelOpts          ModelOptions // --model / --effort / --review-effort as given
+	Model              string       // Resolved model for Backend (empty = CLI default)
+	Effort             string       // Resolved, validated reasoning effort for Backend
+	Progress           bool         // Emit compact progress lines to stderr
+	WithMCP            bool         // Let the sub-agent load Claude's MCP servers (slow; off by default)
 }
 
 // ParallelConfig defines the JSON schema for parallel execution
@@ -36,21 +39,26 @@ type ParallelConfig struct {
 
 // TaskSpec describes an individual task entry in the parallel config
 type TaskSpec struct {
-	ID            string          `json:"id"`
-	Task          string          `json:"task"`
-	WorkDir       string          `json:"workdir,omitempty"`
-	Dependencies  []string        `json:"dependencies,omitempty"`
-	SessionID     string          `json:"session_id,omitempty"`
-	Backend       string          `json:"backend,omitempty"`
-	Progress      bool            `json:"-"`
-	Mode          string          `json:"-"`
-	UseStdin      bool            `json:"-"`
-	GeminiModel   string          `json:"-"`
-	GrokModel     string          `json:"-"`
-	KimiModel     string          `json:"-"`
-	OpencodeModel string          `json:"-"`
-	WithMCP       bool            `json:"-"`
-	Context       context.Context `json:"-"`
+	ID            string   `json:"id"`
+	Task          string   `json:"task"`
+	WorkDir       string   `json:"workdir,omitempty"`
+	Dependencies  []string `json:"dependencies,omitempty"`
+	SessionID     string   `json:"session_id,omitempty"`
+	Backend       string   `json:"backend,omitempty"`
+	Progress      bool     `json:"-"`
+	Mode          string   `json:"-"`
+	UseStdin      bool     `json:"-"`
+	GeminiModel   string   `json:"-"`
+	GrokModel     string   `json:"-"`
+	KimiModel     string   `json:"-"`
+	OpencodeModel string   `json:"-"`
+	// Model / Effort: resolved values for this task's backend. In parallel
+	// configs they can also come from per-task `model:` / `effort:` lines.
+	Model           string          `json:"-"`
+	Effort          string          `json:"-"`
+	SkipPermissions bool            `json:"-"`
+	WithMCP         bool            `json:"-"`
+	Context         context.Context `json:"-"`
 }
 
 // TaskResult captures the execution outcome of a task
@@ -169,6 +177,10 @@ func parseParallelConfig(data []byte) (*ParallelConfig, error) {
 				task.Mode = "resume"
 			case "backend":
 				task.Backend = value
+			case "model":
+				task.Model = value
+			case "effort":
+				task.Effort = value
 			case "dependencies":
 				for _, dep := range strings.Split(value, ",") {
 					dep = strings.TrimSpace(dep)
@@ -224,9 +236,20 @@ func parseArgs() (*Config, error) {
 	backendName := defaultBackendName
 	skipPermissions := envFlagEnabled("CODEAGENT_SKIP_PERMISSIONS")
 	progress := false
+	var modelOpts ModelOptions
 	filtered := make([]string, 0, len(args))
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
+		if kind, value, next, ok, err := matchModelFlag(args, i); ok {
+			if err != nil {
+				return nil, err
+			}
+			if err := modelOpts.Set(kind, value); err != nil {
+				return nil, err
+			}
+			i = next
+			continue
+		}
 		switch {
 		case arg == "--lite", arg == "-L":
 			liteMode = true
@@ -341,7 +364,7 @@ func parseArgs() (*Config, error) {
 	}
 	args = filtered
 
-	cfg := &Config{WorkDir: defaultWorkdir, Backend: backendName, SkipPermissions: skipPermissions, GeminiModel: geminiModel, GrokModel: grokModel, KimiModel: kimiModel, OpencodeModel: opencodeModel, Progress: progress, WithMCP: withMCP}
+	cfg := &Config{WorkDir: defaultWorkdir, Backend: backendName, SkipPermissions: skipPermissions, GeminiModel: geminiModel, GrokModel: grokModel, KimiModel: kimiModel, OpencodeModel: opencodeModel, ModelOpts: modelOpts, Progress: progress, WithMCP: withMCP}
 	cfg.MaxParallelWorkers = resolveMaxParallelWorkers()
 
 	if args[0] == "resume" {

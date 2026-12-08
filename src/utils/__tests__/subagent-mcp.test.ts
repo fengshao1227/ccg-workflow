@@ -17,7 +17,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'pathe'
 import { describe, expect, it } from 'vitest'
-import { PACKAGE_ROOT } from '../installer-template'
+import { injectConfigVariables, PACKAGE_ROOT } from '../installer-template'
 
 /** Every wrapper invocation in a command template, one per line. */
 function wrapperCalls(template: string): string[] {
@@ -78,8 +78,13 @@ describe('sub-agents that are told to use MCP get MCP', () => {
   it('the payload still asks the sub-agent for MCP retrieval', () => {
     // If this stops being true the flag above is dead weight — and the reason
     // for it, recorded in the template, would quietly stop applying.
-    const body = readFileSync(join(PACKAGE_ROOT, 'templates', CODEX_EXEC), 'utf-8')
-    expect(body).toMatch(/ace-tool MCP/)
+    // Since v3.8.0 the tool names are conditional on what the user installed,
+    // so check the rendered payload for a user who has them.
+    const body = injectConfigVariables(
+      readFileSync(join(PACKAGE_ROOT, 'templates', CODEX_EXEC), 'utf-8'),
+      { mcpProvider: 'ace-tool', mcpServers: ['ace-tool', 'context7', 'grok-search'] },
+    )
+    expect(body).toMatch(/code search MCP tool `mcp__ace-tool__search_context`/)
     expect(body).toMatch(/context7 MCP/)
   })
 

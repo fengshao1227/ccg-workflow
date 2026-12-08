@@ -10,6 +10,13 @@ export type CollaborationMode = 'parallel' | 'smart' | 'sequential'
 // 路由策略
 export type RoutingStrategy = 'parallel' | 'fallback' | 'round-robin'
 
+// 单个后端的模型与推理强度（v3.8.0）；model 为空串 = 不传参数，用 CLI 默认
+export interface BackendModelOptions {
+  model?: string
+  effort?: string
+  reviewEffort?: string // 审查调用（ROLE_FILE 为 reviewer）改用的推理强度
+}
+
 // 模型路由配置
 export interface ModelRouting {
   frontend: {
@@ -27,10 +34,12 @@ export interface ModelRouting {
     strategy: 'parallel'
   }
   mode: CollaborationMode
+  // 以下四个为旧字段，routing.models.<backend>.model 缺省时才读
   geminiModel?: string // Gemini 具体型号（默认 gemini-3.1-pro-preview）
-  grokModel?: string // Grok 具体型号（默认 grok-4.5，代码任务可选 grok-composer-2.5-fast）
+  grokModel?: string // Grok 具体型号（默认 grok-4.7；旧值 grok-composer-2.5-fast 读取时迁移为 grok-4.7-build-fast）
   kimiModel?: string // Kimi 模型别名（空 = 用 kimi config.toml 的 default_model）
   opencodeModel?: string // Opencode 模型 provider/model（空 = 用 opencode 默认）
+  models?: Partial<Record<string, BackendModelOptions>> // 按后端（codex/claude/antigravity/...）的模型与推理强度
 }
 
 // CCG 配置
@@ -101,7 +110,11 @@ export interface InstallResult {
   configPath: string
   binPath?: string
   binInstalled?: boolean
+  /** SHA256SUMS outcome for a freshly downloaded wrapper; absent when no download happened. */
+  binChecksum?: BinaryChecksumStatus
 }
+
+export type BinaryChecksumStatus = 'verified' | 'unverified'
 
 // ace-tool 配置
 export interface AceToolConfig {

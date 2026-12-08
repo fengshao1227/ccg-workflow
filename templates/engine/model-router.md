@@ -11,10 +11,10 @@ Read ~/.claude/.ccg/config.toml
 ```
 
 从 `[routing]` 区块提取：
-- `frontend.primary` — 前端模型（默认 `antigravity`，可选 `grok` / `kimi` / `codex` / `opencode` / `claude`；`gemini` 已停服不推荐）
-- `backend.primary` — 后端模型（默认 `codex`，可选 `grok` / `kimi` / `opencode` / `antigravity` / `claude`；`gemini` 已停服不推荐）
+- `frontend.primary` — 前端模型（默认 `antigravity`，可选 `grok` / `kimi` / `codex` / `opencode` / `claude`；`gemini` 不推荐：个人账号（免费层 / Google AI Pro·Ultra / Login with Google）自 2026-06-18 起无法使用，仅付费 API Key 与企业版 Code Assist 仍可用）
+- `backend.primary` — 后端模型（默认 `codex`，可选 `grok` / `kimi` / `opencode` / `antigravity` / `claude`；`gemini` 不推荐：个人账号（免费层 / Google AI Pro·Ultra / Login with Google）自 2026-06-18 起无法使用，仅付费 API Key 与企业版 Code Assist 仍可用）
 - `geminiModel` — Gemini 型号（默认 `gemini-3.1-pro-preview`）
-- `grokModel` — Grok 型号（默认 `grok-4.5`，代码实施可选 `grok-composer-2.5-fast`）
+- `grokModel` — Grok 型号（默认 `grok-4.5`，可在 init / 菜单改为其他 Grok 型号）
 - `kimiModel` — Kimi 模型别名（留空 = 用 kimi 自身配置的 default_model）
 - `opencodeModel` — Opencode 模型 `provider/model`（留空 = 用 opencode 默认）
 
@@ -93,7 +93,7 @@ WORKDIR=$(pwd)
 
 ```
 Bash({
-  command: "~/.claude/bin/codeagent-wrapper {{LITE_MODE_FLAG}}--progress --backend $MODEL {{GEMINI_MODEL_FLAG}}{{GROK_MODEL_FLAG}}{{KIMI_MODEL_FLAG}}{{OPENCODE_MODEL_FLAG}}- \"$WORKDIR\" <<'CODEAGENT_EOF'\nROLE_FILE: ~/.claude/.ccg/prompts/$MODEL/$ROLE.md\n<TASK>\n$TASK_CONTENT\n</TASK>\nOUTPUT: $OUTPUT_FORMAT\nCODEAGENT_EOF",
+  command: "~/.claude/bin/codeagent-wrapper {{LITE_MODE_FLAG}}--progress --backend $MODEL {{MODEL_FLAGS}}- \"$WORKDIR\" <<'CODEAGENT_EOF'\nROLE_FILE: ~/.claude/.ccg/prompts/$MODEL/$ROLE.md\n<TASK>\n$TASK_CONTENT\n</TASK>\nOUTPUT: $OUTPUT_FORMAT\nCODEAGENT_EOF",
   run_in_background: true,
   timeout: 3600000,
   description: "$SHORT_DESCRIPTION"
@@ -112,7 +112,7 @@ Bash({
 
 ```
 Bash({
-  command: "~/.claude/bin/codeagent-wrapper {{LITE_MODE_FLAG}}--progress --backend $MODEL {{GEMINI_MODEL_FLAG}}{{GROK_MODEL_FLAG}}{{KIMI_MODEL_FLAG}}{{OPENCODE_MODEL_FLAG}}resume $SESSION_ID - \"$WORKDIR\" <<'CODEAGENT_EOF'\nROLE_FILE: ~/.claude/.ccg/prompts/$MODEL/$ROLE.md\n<TASK>\n$TASK_CONTENT\n</TASK>\nOUTPUT: $OUTPUT_FORMAT\nCODEAGENT_EOF",
+  command: "~/.claude/bin/codeagent-wrapper {{LITE_MODE_FLAG}}--progress --backend $MODEL {{MODEL_FLAGS}}resume $SESSION_ID - \"$WORKDIR\" <<'CODEAGENT_EOF'\nROLE_FILE: ~/.claude/.ccg/prompts/$MODEL/$ROLE.md\n<TASK>\n$TASK_CONTENT\n</TASK>\nOUTPUT: $OUTPUT_FORMAT\nCODEAGENT_EOF",
   run_in_background: true,
   timeout: 3600000,
   description: "$SHORT_DESCRIPTION"

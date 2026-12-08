@@ -4,11 +4,12 @@ import { i18n } from '../i18n'
 import fs from 'fs-extra'
 import { homedir } from 'node:os'
 import { join } from 'pathe'
-import { installAceTool, installAceToolRs, installContextWeaver, installFastContext, installMcpServer, removeFastContextPrompt, syncMcpToCodex, syncMcpToGemini, uninstallAceTool, uninstallContextWeaver, uninstallFastContext, uninstallMcpServer, writeFastContextPrompt } from '../utils/installer'
+import { installAceTool, installAceToolRs, installContextWeaver, installFastContext, installMcpServer, refreshMcpDependentFiles, removeFastContextPrompt, syncMcpToCodex, syncMcpToGemini, uninstallAceTool, uninstallContextWeaver, uninstallFastContext, uninstallMcpServer, writeFastContextPrompt } from '../utils/installer'
 
 /**
- * Sync MCP mirrors to Codex & Gemini after any install/uninstall.
- * Silent on success — only logs failures.
+ * Sync MCP mirrors to Codex & Gemini after any install/uninstall, then
+ * re-render the installed CCG files that name MCP tools, so they follow the
+ * new server list without a full `ccg update`.
  */
 async function syncMcpMirrors(): Promise<void> {
   const [codex, gemini] = await Promise.all([syncMcpToCodex(), syncMcpToGemini()])
@@ -20,6 +21,10 @@ async function syncMcpMirrors(): Promise<void> {
   }
   if (!codex.success) console.log(ansis.yellow(`⚠ Codex 同步失败: ${codex.message}`))
   if (!gemini.success) console.log(ansis.yellow(`⚠ Gemini 同步失败: ${gemini.message}`))
+
+  const { refreshed, errors } = await refreshMcpDependentFiles()
+  if (refreshed.length > 0) console.log(ansis.green(`✓ 已按当前 MCP 列表更新 CCG 文件: ${refreshed.join(', ')}`))
+  for (const error of errors) console.log(ansis.yellow(`⚠ 未能更新 ${error}（可运行 npx ccg-workflow update）`))
 }
 
 /**
@@ -31,7 +36,7 @@ export async function configMcp(): Promise<void> {
   console.log()
 
   const { action } = await inquirer.prompt([{
-    type: 'list',
+    type: 'select',
     name: 'action',
     message: '选择操作',
     choices: [
@@ -65,7 +70,7 @@ async function handleCodeRetrieval(): Promise<void> {
   console.log()
 
   const { tool } = await inquirer.prompt([{
-    type: 'list',
+    type: 'select',
     name: 'tool',
     message: '选择代码检索工具',
     choices: [

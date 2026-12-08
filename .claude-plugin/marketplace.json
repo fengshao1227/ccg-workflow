@@ -6,21 +6,48 @@
   },
   "metadata": {
     "description": "CCG multi-model collaboration system — install the skills natively via Claude Code plugins, or the full workflow (commands + hooks + binary) via `npx ccg-workflow`.",
-    "version": "3.7.4"
+    "version": "3.8.0"
   },
   "plugins": [
     {
       "name": "ccg",
-      "source": ".",
+      "source": "./templates/skills",
       "description": "All CCG skills in one install: bt-panel / seo-page-builder / adsense-site-auditor / scrapling, the verify-* quality gates + gen-docs, the Impeccable-fused frontend-design skill, and 60+ domain-knowledge references. Invoked as /ccg:<skill>.",
-      "version": "3.7.4",
-      "category": "workflow",
+      "version": "3.8.0",
+      "author": {
+        "name": "fengshao1227",
+        "url": "https://github.com/fengshao1227"
+      },
+      "homepage": "https://github.com/fengshao1227/ccg-workflow",
+      "repository": "https://github.com/fengshao1227/ccg-workflow",
+      "license": "MIT",
       "keywords": [
         "skills",
         "deployment",
+        "baota",
+        "aapanel",
         "seo",
+        "adsense",
+        "web-scraping",
         "frontend-design",
-        "code-review"
+        "code-review",
+        "quality-gate"
+      ],
+      "category": "workflow",
+      "skills": [
+        "./",
+        "./adsense-site-auditor",
+        "./bt-panel",
+        "./scrapling",
+        "./seo-page-builder",
+        "./tools",
+        "./impeccable",
+        "./domains",
+        "./orchestration",
+        "./domains/frontend-design/claymorphism",
+        "./domains/frontend-design/glassmorphism",
+        "./domains/frontend-design/liquid-glass",
+        "./domains/frontend-design/neubrutalism"
       ]
     }
   ]

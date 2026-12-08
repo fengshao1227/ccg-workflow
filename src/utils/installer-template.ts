@@ -3,6 +3,8 @@ import { fileURLToPath } from 'node:url'
 import fs from 'fs-extra'
 import { dirname, join } from 'pathe'
 import { isWindows } from './platform'
+import type { RoutingModelFields } from './backend-models'
+import { injectModelFlags, resolveBackendOptions, usedBackends, wrapperFlagsFor } from './backend-models'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = dirname(__filename)
@@ -54,6 +56,73 @@ const MCP_PROVIDERS: Record<string, { tool: string, param: string }> = {
   'fast-context': { tool: 'mcp__fast-context__fast_context_search', param: 'query' },
 }
 
+// ═══════════════════════════════════════════════════════
+// Conditional MCP blocks — name only tools the user has
+// ═══════════════════════════════════════════════════════
+
+/**
+ * A sub-agent told to use an MCP tool it cannot see does not fail — it carries
+ * on without it (v3.6.3). So templates wrap every named MCP tool:
+ *
+ *   <!-- ccg:if-mcp context7 -->…<!-- ccg:else -->…<!-- ccg:end -->
+ *
+ * `ids` is one server id or several joined by `|` (any of them). The pseudo-id
+ * `search` means the code-search provider picked at init (`mcpProvider`), so
+ * templates need not repeat the ace-tool / fast-context / contextweaver list.
+ * `else` is optional. A marker alone on its line takes its line break with it.
+ * No nesting.
+ *
+ * HTML comments because no template uses them, they vanish when rendered, and a
+ * file copied without injection still reads sensibly.
+ */
+const MCP_MARKER_LINE_RE = /^[ \t]*(<!-- ccg:(?:if-mcp [\w.|-]+|else|end) -->)[ \t]*\r?\n/gm
+const MCP_BLOCK_RE = /<!-- ccg:if-mcp ([\w.|-]+) -->([\s\S]*?)(?:<!-- ccg:else -->([\s\S]*?))?<!-- ccg:end -->/g
+
+/**
+ * `mcpServers` undefined = inventory unknown → treat every server as present,
+ * which is exactly what templates said before this mechanism existed.
+ */
+export function isMcpAvailable(id: string, mcpServers: readonly string[] | undefined, mcpProvider: string): boolean {
+  if (id === 'search') return mcpProvider !== 'skip'
+  if (mcpServers === undefined) return true
+  return mcpServers.includes(id)
+}
+
+export function applyMcpConditionals(content: string, mcpServers: readonly string[] | undefined, mcpProvider: string): string {
+  if (!content.includes('<!-- ccg:')) return content
+  return content
+    .replace(MCP_MARKER_LINE_RE, '$1')
+    .replace(MCP_BLOCK_RE, (_m, ids: string, present: string, absent: string | undefined) =>
+      ids.split('|').some(id => isMcpAvailable(id, mcpServers, mcpProvider)) ? present : (absent ?? ''))
+}
+
+/**
+ * MCP server ids available to Claude Code, to pass as `mcpServers`.
+ *
+ * Source: user-scope `mcpServers` in ~/.claude.json (what Claude Code loads for
+ * every project), plus `planned` — servers the caller installs later in the same
+ * run. init writes templates *before* it installs MCP servers, so the file alone
+ * would drop context7 & co. on a first install. A missing file means no servers;
+ * an unreadable one returns undefined (unknown → keep every mention).
+ */
+export async function detectInstalledMcpServers(
+  planned: readonly string[] = [],
+  configPath: string = join(homedir(), '.claude.json'),
+): Promise<string[] | undefined> {
+  let servers: string[] = []
+  if (await fs.pathExists(configPath)) {
+    try {
+      const parsed = JSON.parse(await fs.readFile(configPath, 'utf-8'))
+      const map = parsed?.mcpServers
+      servers = map && typeof map === 'object' ? Object.keys(map) : []
+    }
+    catch {
+      return undefined
+    }
+  }
+  return [...new Set([...servers, ...planned])].sort()
+}
+
 /**
  * Replace template variables in content based on user configuration.
  * Injects model routing configs and MCP provider tool names at install time.
@@ -62,7 +131,7 @@ const MCP_PROVIDERS: Record<string, { tool: string, param: string }> = {
  * 'fast-context', 'skip' (fallback to Glob+Grep).
  */
 export function injectHookConfig(content: string, config: {
-  routing?: { frontend?: { primary?: string }, backend?: { primary?: string }, geminiModel?: string, grokModel?: string, kimiModel?: string, opencodeModel?: string }
+  routing?: RoutingModelFields
   liteMode?: boolean
   skillsProfile?: string[]
 }, installDir: string): string {
@@ -72,7 +141,10 @@ export function injectHookConfig(content: string, config: {
     installDir,
     frontend: backends.includes(routing.frontend?.primary ?? '') ? routing.frontend!.primary : 'antigravity',
     backend: backends.includes(routing.backend?.primary ?? '') ? routing.backend!.primary : 'codex',
-    models: { gemini: routing.geminiModel, grok: routing.grokModel, kimi: routing.kimiModel, opencode: routing.opencodeModel },
+    models: Object.fromEntries((['gemini', 'grok', 'kimi', 'opencode'] as const).map(b => [b, resolveBackendOptions(routing, b).model || undefined])),
+    // Ready-made wrapper flags per backend (model + effort + review effort),
+    // so hooks building ad-hoc wrapper calls match the installed templates.
+    wrapperFlags: Object.fromEntries(usedBackends(routing).map(b => [b, wrapperFlagsFor(routing, b).trim()])),
     liteMode: config.liteMode === true,
     nativeSkills: config.skillsProfile !== undefined,
   }
@@ -89,11 +161,16 @@ export function injectConfigVariables(content: string, config: {
     grokModel?: string
     kimiModel?: string
     opencodeModel?: string
+    models?: RoutingModelFields['models']
   }
   liteMode?: boolean
   mcpProvider?: string
+  /** Installed MCP server ids (see detectInstalledMcpServers); undefined = unknown. */
+  mcpServers?: readonly string[]
 }): string {
-  let processed = content
+  const mcpProvider = config.mcpProvider || 'ace-tool'
+  // First, so placeholders inside a dropped branch never matter.
+  let processed = applyMcpConditionals(content, config.mcpServers, mcpProvider)
 
   // Model routing injection
   const routing = config.routing || {}
@@ -118,6 +195,12 @@ export function injectConfigVariables(content: string, config: {
   const routingMode = routing.mode || 'smart'
   processed = processed.replace(/\{\{ROUTING_MODE\}\}/g, routingMode)
 
+  // Per-backend model / effort / review-effort flags (v3.8.0). Line-aware:
+  // a hard-coded `--backend x` gets x's flags, `--backend <a|b>` gets a's
+  // and b's (backend-scoped, the wrapper keeps the selected one), and a
+  // runtime `--backend $MODEL` gets every configured backend's.
+  processed = injectModelFlags(processed, routing)
+
   // Gemini model flag — inject at install time with line-aware substitution.
   //
   // When gemini is used for any role, we need `--gemini-model <name>` on
@@ -133,10 +216,10 @@ export function injectConfigVariables(content: string, config: {
   //     `--backend claude`, etc.) — strip the flag on that line.
   //   - If the line uses a conditional expression (`--backend <codex|gemini>`)
   //     or hard-codes gemini — keep the flag (AI picks at runtime).
-  const geminiModel = routing.geminiModel || 'gemini-3.1-pro-preview'
+  const geminiModel = resolveBackendOptions(routing, 'gemini').model
   const usesGemini = frontendPrimary === 'gemini' || backendPrimary === 'gemini'
 
-  if (!usesGemini) {
+  if (!usesGemini || !geminiModel) {
     // Neither frontend nor backend is gemini — no flag needed anywhere.
     processed = processed.replace(/\{\{GEMINI_MODEL_FLAG\}\}/g, '')
   }
@@ -163,11 +246,11 @@ export function injectConfigVariables(content: string, config: {
   // Grok model flag — same line-aware substitution as GEMINI_MODEL_FLAG:
   // strip the flag on lines that hard-code a non-grok backend, keep it on
   // conditional / grok / runtime-variable ($MODEL) lines.
-  const grokModel = routing.grokModel || 'grok-4.5'
+  const grokModel = resolveBackendOptions(routing, 'grok').model
   const usesGrok = frontendPrimary === 'grok' || backendPrimary === 'grok'
     || frontendModels.includes('grok') || backendModels.includes('grok')
 
-  if (!usesGrok) {
+  if (!usesGrok || !grokModel) {
     processed = processed.replace(/\{\{GROK_MODEL_FLAG\}\}/g, '')
   }
   else {
@@ -188,7 +271,7 @@ export function injectConfigVariables(content: string, config: {
 
   // Kimi model flag — optional: an empty kimiModel means "use whatever
   // default_model kimi's own config.toml declares", so emit nothing.
-  const kimiModel = (routing.kimiModel || '').trim()
+  const kimiModel = resolveBackendOptions(routing, 'kimi').model
   const usesKimi = frontendPrimary === 'kimi' || backendPrimary === 'kimi'
     || frontendModels.includes('kimi') || backendModels.includes('kimi')
 
@@ -212,7 +295,7 @@ export function injectConfigVariables(content: string, config: {
   }
 
   // Opencode model flag — optional, same line-aware rules as the others.
-  const opencodeModel = (routing.opencodeModel || '').trim()
+  const opencodeModel = resolveBackendOptions(routing, 'opencode').model
   const usesOpencode = frontendPrimary === 'opencode' || backendPrimary === 'opencode'
     || frontendModels.includes('opencode') || backendModels.includes('opencode')
 
@@ -241,7 +324,6 @@ export function injectConfigVariables(content: string, config: {
   processed = processed.replace(/\{\{LITE_MODE_FLAG\}\}/g, liteModeFlag)
 
   // MCP tool injection based on provider (registry-driven)
-  const mcpProvider = config.mcpProvider || 'ace-tool'
   if (mcpProvider === 'skip') {
     // MCP skipped: multi-step fallback replacement (unique logic, not in registry)
     processed = processed.replace(/,\s*\{\{MCP_SEARCH_TOOL\}\}/g, '')

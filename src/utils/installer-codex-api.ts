@@ -2,7 +2,7 @@ import { homedir } from 'node:os'
 import fs from 'fs-extra'
 import { join } from 'pathe'
 import { parse as parseToml, stringify as stringifyToml } from 'smol-toml'
-import { SPONSORS, getSponsor, type CodexProviderSpec } from './sponsors'
+import { RETIRED_SPONSOR_IDS, SPONSORS, getSponsor, type CodexProviderSpec } from './sponsors'
 
 export type { CodexProviderSpec }
 
@@ -27,13 +27,13 @@ export type CodexApiResult = {
   configPath?: string
 }
 
-async function readCodexConfig(configPath: string): Promise<Record<string, any>> {
+export async function readCodexConfig(configPath: string): Promise<Record<string, any>> {
   if (!(await fs.pathExists(configPath)))
     return {}
   return parseToml(await fs.readFile(configPath, 'utf-8')) as Record<string, any>
 }
 
-async function writeCodexConfig(configPath: string, config: Record<string, any>): Promise<void> {
+export async function writeCodexConfig(configPath: string, config: Record<string, any>): Promise<void> {
   const tmpPath = `${configPath}.tmp`
   await fs.writeFile(tmpPath, stringifyToml(config), 'utf-8')
   await fs.rename(tmpPath, configPath)
@@ -143,7 +143,10 @@ export async function configureAllSponsorsForCodex(): Promise<void> {
     await configureSponsorForCodex(sponsor.id, false)
 }
 
-/** Drop every sponsored table CCG added. Sibling user tables are left alone. */
+/**
+ * Drop every sponsored table CCG added, including those of retired sponsors
+ * that an older install registered. Sibling user tables are left alone.
+ */
 export async function removeAllSponsorsFromCodex(): Promise<{
   success: boolean
   removed: string[]
@@ -151,10 +154,14 @@ export async function removeAllSponsorsFromCodex(): Promise<{
 }> {
   const removed: string[] = []
   let configPath: string | undefined
-  for (const sponsor of SPONSORS) {
-    const result = await removeSponsorFromCodex(sponsor.id)
+  const targets = [
+    ...SPONSORS.map(s => ({ id: s.id, label: s.name })),
+    ...RETIRED_SPONSOR_IDS.map(id => ({ id, label: id })),
+  ]
+  for (const { id, label } of targets) {
+    const result = await removeProvider(id, label)
     if (result.success && result.configPath) {
-      removed.push(sponsor.id)
+      removed.push(id)
       configPath = result.configPath
     }
   }

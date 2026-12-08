@@ -39,6 +39,8 @@ const zhCN = {
         configMcp: '配置 MCP Token',
         diagnoseMcp: '诊断 MCP 配置问题',
         fixMcp: '修复 Windows MCP 配置',
+        update: '更新 CCG 到最新版本（交互式）',
+        backup: '列出 / 恢复 / 清理 CCG 配置备份',
       },
       shortcuts: '快捷方式:',
       shortcutDescriptions: {
@@ -65,6 +67,11 @@ const zhCN = {
         customModels: '自定义模型配置',
         parallelMode: '使用并行协作模式',
       },
+    },
+    errors: {
+      unknownCommand: '未知命令：{{command}}',
+      helpHint: '运行 ccg --help 查看用法',
+      updateNeedsTty: 'ccg update 是交互式命令，请在终端里运行',
     },
   },
   init: {
@@ -234,7 +241,7 @@ const zhCN = {
       selectGrokModel: 'Grok 模型型号',
       selectKimiModel: 'Kimi 模型型号',
       kimiDefault: '使用 kimi 配置的默认模型',
-      deprecated: '已停止服务，不推荐',
+      deprecated: '个人 Google 账号已停服，仅 API Key / 企业版可用',
       agentTeams: 'Agent Teams — 无需任何外部 CLI',
       pureCcNotice: '✓ 纯 Claude Code 模式：全部阶段用 Agent Teams 子代理完成，不调用任何外部模型 CLI。',
       recommended: '推荐',
@@ -517,6 +524,29 @@ const zhCN = {
       afterDone: '完成后 ccg 命令将彻底移除',
     },
   },
+  backup: {
+    snapshotCreated: '已备份当前配置：{{id}}',
+    snapshotFailed: '配置备份失败（继续执行）：{{error}}',
+    none: '还没有备份',
+    fileCount: '{{count}} 个文件',
+    restoreHint: '恢复：ccg backup restore <id|latest>',
+    confirmRestore: '按上面的清单恢复这些文件？',
+    restoreUsage: '用法：ccg backup restore <id|latest> [--yes]',
+    restorePlan: '从备份 {{id}} 恢复：',
+    nothingToRestore: '文件与备份一致，无需恢复',
+    needsYes: '当前不是交互终端：确认清单无误后加 --yes 再执行',
+    cancelled: '已取消恢复',
+    restored: '已恢复 {{count}} 个文件',
+    undoHint: '恢复前的状态已存为 {{id}}，撤销：ccg backup restore {{id}}',
+    missingDirs: '这些 CCG 目录已不存在：{{dirs}}（文件备份不含它们），需要的话重新安装：ccg init / ccg codex-mode install / ccg dsh install',
+    invalidKeep: '--keep 必须是非负整数',
+    pruned: '已删除 {{count}} 个旧备份（保留最近 {{keep}} 个）',
+    unknownAction: '未知操作：{{action}}',
+    pickBackup: '选择要恢复的备份',
+    back: '返回',
+    menuLabel: '备份与恢复',
+    menuDesc: '恢复 CCG 改过的配置文件',
+  },
 }
 
 const en: typeof zhCN = {
@@ -554,6 +584,8 @@ const en: typeof zhCN = {
         configMcp: 'Configure MCP Token',
         diagnoseMcp: 'Diagnose MCP configuration issues',
         fixMcp: 'Fix Windows MCP configuration',
+        update: 'Update CCG to the latest version (interactive)',
+        backup: 'List, restore or prune CCG config backups',
       },
       shortcuts: 'Shortcuts:',
       shortcutDescriptions: {
@@ -580,6 +612,11 @@ const en: typeof zhCN = {
         customModels: 'Custom model configuration',
         parallelMode: 'Use parallel collaboration mode',
       },
+    },
+    errors: {
+      unknownCommand: 'Unknown command: {{command}}',
+      helpHint: 'Run ccg --help for usage',
+      updateNeedsTty: 'ccg update is interactive; run it in a terminal',
     },
   },
   init: {
@@ -749,7 +786,7 @@ const en: typeof zhCN = {
       selectGrokModel: 'Grok model name',
       selectKimiModel: 'Kimi model alias',
       kimiDefault: "Use kimi's configured default model",
-      deprecated: 'discontinued, not recommended',
+      deprecated: 'personal Google accounts discontinued; API key / enterprise only',
       agentTeams: 'Agent Teams — no external CLI needed',
       pureCcNotice: '✓ Pure Claude Code mode: every phase runs on Agent Teams subagents; no external model CLI is invoked.',
       recommended: 'Recommended',
@@ -1032,13 +1069,34 @@ const en: typeof zhCN = {
       afterDone: 'After completion, the ccg command will be fully removed',
     },
   },
+  backup: {
+    snapshotCreated: 'Backed up current config: {{id}}',
+    snapshotFailed: 'Config backup failed (continuing): {{error}}',
+    none: 'No backups yet',
+    fileCount: '{{count}} files',
+    restoreHint: 'Restore: ccg backup restore <id|latest>',
+    confirmRestore: 'Restore the files listed above?',
+    restoreUsage: 'Usage: ccg backup restore <id|latest> [--yes]',
+    restorePlan: 'Restoring from backup {{id}}:',
+    nothingToRestore: 'Files already match the backup; nothing to restore',
+    needsYes: 'Not an interactive terminal: review the list above and re-run with --yes',
+    cancelled: 'Restore cancelled',
+    restored: 'Restored {{count}} files',
+    undoHint: 'The state before restoring was saved as {{id}}; undo with: ccg backup restore {{id}}',
+    missingDirs: 'These CCG directories no longer exist: {{dirs}} (backups do not copy them); reinstall to regenerate: ccg init / ccg codex-mode install / ccg dsh install',
+    invalidKeep: '--keep must be a non-negative integer',
+    pruned: 'Removed {{count}} old backups (kept the newest {{keep}})',
+    unknownAction: 'Unknown action: {{action}}',
+    pickBackup: 'Pick a backup to restore',
+    back: 'Back',
+    menuLabel: 'Backup & Restore',
+    menuDesc: 'Restore config files CCG changed',
+  },
 }
 
 export async function initI18n(lang: SupportedLang = 'zh-CN'): Promise<void> {
   if (!i18n.isInitialized) {
-    // Newer compatible i18next releases must not add banners to CLI JSON output.
-    const options: InitOptions & { showSupportNotice?: boolean } = {
-      showSupportNotice: false,
+    const options: InitOptions = {
       lng: lang,
       fallbackLng: 'en',
       resources: {

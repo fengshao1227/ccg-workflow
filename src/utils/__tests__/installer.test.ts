@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { copyFileSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -5,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import fs from 'fs-extra'
 import { getAllCommandIds, getWorkflowById, getWorkflowConfigs, injectConfigVariables, installWorkflows, uninstallWorkflows, verifyBinaryVersion } from '../installer'
 
-const fixture = vi.hoisted(() => ({ asset: '', downloads: [] as { url: string, destination: string }[] }))
+const fixture = vi.hoisted(() => ({ asset: '', sums: '', downloads: [] as { url: string, destination: string }[], sumsRequests: [] as string[] }))
 vi.mock('node:child_process', async (original) => {
   const actual = await original<typeof import('node:child_process')>()
   return { ...actual, execSync: vi.fn((command: string, options?: import('node:child_process').ExecSyncOptions) => {
@@ -20,7 +21,17 @@ vi.mock('node:child_process', async (original) => {
     // Windows uses a runnable Node PE fixture. Verify execution for real, then
     // normalize its identity; this checks installation, not the real Go binary.
     return process.platform === 'win32' && /codeagent-wrapper\.exe" --version$/.test(command)
-      ? Buffer.from('codeagent-wrapper version 5.16.0\n') : output
+      ? Buffer.from('codeagent-wrapper version 5.17.0\n') : output
+  }), execFile: vi.fn((file: string, args: readonly string[], options: unknown, callback: (error: Error | null, stdout: string, stderr: string) => void) => {
+    // SHA256SUMS is fetched with execFile (no shell); serve the fixture manifest.
+    if (file === 'curl') {
+      const url = args.at(-1) ?? ''
+      fixture.sumsRequests.push(url)
+      if (url.endsWith('/SHA256SUMS') && fixture.sums) callback(null, fixture.sums, '')
+      else callback(new Error(`Unexpected fixture request: ${url}`), '', '')
+      return undefined
+    }
+    return (actual.execFile as (...a: unknown[]) => unknown)(file, args, options, callback)
   }) }
 })
 let assetDirectory: string
@@ -28,7 +39,10 @@ beforeAll(async () => {
   assetDirectory = await fs.mkdtemp(join(tmpdir(), 'ccg-binary-fixture-'))
   fixture.asset = join(assetDirectory, 'wrapper-asset')
   if (process.platform === 'win32') await fs.copy(process.execPath, fixture.asset)
-  else await fs.writeFile(fixture.asset, '#!/usr/bin/env node\nconsole.log("codeagent-wrapper version 5.16.0")\n', { mode: 0o600 })
+  else await fs.writeFile(fixture.asset, '#!/usr/bin/env node\nconsole.log("codeagent-wrapper version 5.17.0")\n', { mode: 0o600 })
+  const hash = createHash('sha256').update(await fs.readFile(fixture.asset)).digest('hex')
+  fixture.sums = ['darwin', 'linux', 'windows'].flatMap(os => ['amd64', 'arm64'].map(arch =>
+    `${hash}  codeagent-wrapper-${os}-${arch}${os === 'windows' ? '.exe' : ''}\n`)).join('')
   vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('Installer tests must not use live HTTP'))))
 })
 afterAll(async () => { vi.unstubAllGlobals(); await fs.remove(assetDirectory) })
@@ -339,13 +353,17 @@ describe('installWorkflows — binary installation', () => {
 
     expect(result.binInstalled).toBe(true)
     expect(result.binPath).toBeTruthy()
+    expect(result.binChecksum).toBe('verified')
+    // The authoritative manifest is GitHub's, even though the mirror served the binary.
+    expect(fixture.sumsRequests.at(-1)).toMatch(/^https:\/\/github\.com\/.+\/releases\/download\/preset\/SHA256SUMS$/)
 
     const binaryName = process.platform === 'win32' ? 'codeagent-wrapper.exe' : 'codeagent-wrapper'
     const installed = join(result.binPath!, binaryName)
     expect(fs.existsSync(installed)).toBe(true)
     expect(await fs.readFile(installed)).toEqual(await fs.readFile(fixture.asset))
     expect(fixture.downloads.slice(before)).toHaveLength(1)
-    expect(fixture.downloads.at(-1)?.destination).toBe(installed)
+    expect(fixture.downloads.at(-1)?.destination).toBe(`${installed}.download`)
+    expect(fs.existsSync(`${installed}.download`)).toBe(false)
     expect(fixture.downloads.at(-1)?.url).toMatch(/\/codeagent-wrapper-(darwin|linux|windows)-(amd64|arm64)(?:\.exe)?$/)
     if (process.platform !== 'win32') expect((await fs.stat(installed)).mode & 0o777).toBe(0o755)
     expect(await verifyBinaryVersion(tmpDir)).toBe(true)

@@ -3,7 +3,8 @@ import { execFileSync } from 'node:child_process'
 import { homedir } from 'node:os'
 import { join } from 'pathe'
 import { parse } from 'smol-toml'
-import { version } from '../../package.json'
+import { engines, version } from '../../package.json'
+import { ccgHookTrustEntries } from './codex-hook-trust'
 import type { SkillManagerOptions } from './skill-manager'
 import { listSkills, SKILL_MANIFEST_FILE } from './skill-manager'
 
@@ -37,12 +38,19 @@ export interface DoctorDependencies {
   skillPaths?: Partial<Record<'claude' | 'codex', SkillManagerOptions>>
 }
 type RecordValue = Record<string, unknown>
-const HOOK_FILES = ['task-utils.js', 'workflow-state.js', 'session-start.js', 'subagent-context.js', 'skill-router.js']
+const HOOK_FILES = ['task-utils.js', 'workflow-state.js', 'session-start.js', 'subagent-context.js', 'skill-router.js', 'session-guards.js']
 const HOOK_EVENTS: Record<string, string[]> = {
   UserPromptSubmit: ['workflow-state.js', 'skill-router.js'],
   SessionStart: ['session-start.js'],
   PreToolUse: ['subagent-context.js'],
+  PostToolUseFailure: ['session-guards.js'],
 }
+const HOOK_HANDLER_COUNT = Object.values(HOOK_EVENTS).flat().length
+/** Registered only on Claude Code >= 2.1.101 (see installer.ts); absence isn't a failure. */
+const OPTIONAL_HOOK_EVENTS = new Set(['PostToolUseFailure'])
+const REQUIRED_HANDLER_COUNT = Object.entries(HOOK_EVENTS).filter(([e]) => !OPTIONAL_HOOK_EVENTS.has(e)).flatMap(([, n]) => n).length
+/** Claude Code hook timeouts are seconds; CCG < 3.8 wrote milliseconds (10000 = ~2.8 h). */
+const MAX_SANE_HOOK_TIMEOUT_SEC = 600
 const BACKENDS: Record<string, { label: string, commands: string[], windows: string[] }> = {
   codex: { label: 'Codex CLI', commands: ['codex'], windows: ['codex.cmd', 'codex.exe'] },
   gemini: { label: 'Gemini CLI', commands: ['gemini'], windows: ['gemini.cmd'] },
@@ -69,6 +77,34 @@ async function files(path: string): Promise<string[]> {
 }
 function check(id: string, label: string, status: DoctorStatus, detail: string, remediation?: string): DoctorCheck {
   return { id, label, status, detail, remediation: status === 'pass' || status === 'skip' ? null : remediation || 'Run npx ccg-workflow to repair the installation.' }
+}
+type SemVer = [number, number, number]
+function parseSemVer(value: string): SemVer | null {
+  const match = /^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:[-+][\w.-]*)?$/.exec(value.trim())
+  return match ? [Number(match[1]), Number(match[2] ?? 0), Number(match[3] ?? 0)] : null
+}
+function compareSemVer(a: SemVer, b: SemVer): number {
+  return a[0] - b[0] || a[1] - b[1] || a[2] - b[2]
+}
+/** Tiny subset of semver ranges, enough for package.json engines: `^x.y.z`, `>=x.y.z`, `x.y.z`, joined by `||`. */
+export function satisfiesNodeRange(nodeVersion: string, range: string): boolean {
+  const current = parseSemVer(nodeVersion)
+  if (!current) return false
+  return range.split('||').map(part => part.trim()).some((part) => {
+    const caret = part.startsWith('^')
+    const gte = part.startsWith('>=')
+    const base = parseSemVer(part.slice(caret ? 1 : gte ? 2 : 0))
+    if (!base) return false
+    if (caret) return current[0] === base[0] && compareSemVer(current, base) >= 0
+    return gte ? compareSemVer(current, base) >= 0 : compareSemVer(current, base) === 0
+  })
+}
+/** pass inside engines.node; warn on a supported major outside the range; fail below the oldest major. */
+export function nodeVersionCheck(nodeVersion: string, range: string = engines.node): DoctorCheck {
+  const majors = range.split('||').map(part => parseSemVer(part.trim().replace(/^(\^|>=)/, ''))?.[0]).filter((m): m is number => m !== undefined)
+  const current = parseSemVer(nodeVersion)
+  const status: DoctorStatus = satisfiesNodeRange(nodeVersion, range) ? 'pass' : current && majors.length > 0 && current[0] >= Math.min(...majors) ? 'warn' : 'fail'
+  return check('runtime.node', 'Node.js', status, `${nodeVersion} (requires ${range})`, `Install Node.js ${range}.`)
 }
 function executeVersion(file: string, args: string[]): string | null {
   try {
@@ -130,15 +166,18 @@ async function modeChecks(installDir: string, codexDir: string, hasNativeSkills:
 }
 
 function normalized(command: string): string { return command.replaceAll('\\', '/') }
-function registeredCommands(settings: RecordValue, event: string): string[] {
+function registeredHandlers(settings: RecordValue, event: string): RecordValue[] {
   const entries = record(settings.hooks)[event]
   if (!Array.isArray(entries)) return []
   return entries.flatMap((entry) => {
     const handlers = record(entry).hooks
     return Array.isArray(handlers)
-      ? handlers.filter(h => record(h).type === 'command' && typeof record(h).command === 'string').map(h => String(record(h).command))
+      ? handlers.map(record).filter(h => h.type === 'command' && typeof h.command === 'string')
       : []
   })
+}
+function registeredCommands(settings: RecordValue, event: string): string[] {
+  return registeredHandlers(settings, event).map(h => String(h.command))
 }
 function references(command: string, path: string): boolean {
   const value = normalized(command)
@@ -156,11 +195,20 @@ async function claudeChecks(installDir: string, commandFiles: string[]): Promise
   const missing = HOOK_FILES.filter(f => !hookFiles.includes(f))
   const settings = await readText(join(installDir, 'settings.json'))
   let registered = 0
+  let requiredRegistered = 0
+  let staleTimeouts = 0
   try {
     const json = record(JSON.parse(settings || '{}'))
-    for (const [event, handlers] of Object.entries(HOOK_EVENTS)) {
-      const commands = registeredCommands(json, event)
-      registered += handlers.filter(name => commands.some(cmd => references(cmd, join(hookDir, name)))).length
+    for (const [event, names] of Object.entries(HOOK_EVENTS)) {
+      const handlers = registeredHandlers(json, event)
+      for (const name of names) {
+        const matches = handlers.filter(h => references(String(h.command), join(hookDir, name)))
+        if (matches.length > 0) {
+          registered++
+          if (!OPTIONAL_HOOK_EVENTS.has(event)) requiredRegistered++
+        }
+        if (matches.some(h => typeof h.timeout === 'number' && h.timeout > MAX_SANE_HOOK_TIMEOUT_SEC)) staleTimeouts++
+      }
     }
   }
   catch { /* Report broken registration without echoing settings or errors. */ }
@@ -168,8 +216,8 @@ async function claudeChecks(installDir: string, commandFiles: string[]): Promise
   const hasEngineCommand = await fs.pathExists(join(installDir, 'commands', 'ccg.md'))
   return [
     check('claude.commands', 'Commands', commandFiles.length > 0 || hasEngineCommand ? 'pass' : 'fail', `${commandFiles.length} workflow commands${hasEngineCommand ? ', engine entry installed' : ''}`),
-    check('claude.hooks', 'Hooks', missing.length === 0 ? 'pass' : 'fail', `${5 - missing.length}/5 scripts${missing.length ? `; missing: ${missing.join(', ')}` : ''}`),
-    check('claude.hook-registration', 'Hook registration', registered === 4 ? 'pass' : 'fail', `${registered}/4 handlers across 3 events in settings.json`),
+    check('claude.hooks', 'Hooks', missing.length === 0 ? 'pass' : 'fail', `${HOOK_FILES.length - missing.length}/${HOOK_FILES.length} scripts${missing.length ? `; missing: ${missing.join(', ')}` : ''}`),
+    check('claude.hook-registration', 'Hook registration', requiredRegistered < REQUIRED_HANDLER_COUNT ? 'fail' : staleTimeouts > 0 ? 'warn' : 'pass', `${registered}/${HOOK_HANDLER_COUNT} handlers across ${Object.keys(HOOK_EVENTS).length} events in settings.json${requiredRegistered === REQUIRED_HANDLER_COUNT && registered < HOOK_HANDLER_COUNT ? '; optional PostToolUseFailure guard not registered (needs Claude Code >= 2.1.101)' : ''}${staleTimeouts > 0 ? `; ${staleTimeouts} with a timeout over ${MAX_SANE_HOOK_TIMEOUT_SEC}s (milliseconds from an older CCG; run ccg update)` : ''}`),
     check('claude.rules', 'Rules', rules.length >= 2 ? 'pass' : 'warn', `${rules.length} CCG rules installed`),
   ]
 }
@@ -178,20 +226,29 @@ async function codexChecks(codexDir: string, managedAgents: boolean): Promise<Do
   const required = ['agents/ccg-implement.toml', 'agents/ccg-review.toml', 'agents/ccg-research.toml', 'hooks/ccg-workflow.py']
   const present = await Promise.all(required.map(path => fs.pathExists(join(codexDir, path))))
   let hookRegistered = false
+  let settings: RecordValue = {}
   try {
-    const settings = record(JSON.parse(await readText(join(codexDir, 'hooks.json')) || '{}'))
+    settings = record(JSON.parse(await readText(join(codexDir, 'hooks.json')) || '{}'))
     hookRegistered = registeredCommands(settings, 'UserPromptSubmit').some(cmd => references(cmd, join(codexDir, 'hooks', 'ccg-workflow.py')))
   }
   catch { /* Do not expose user hook commands. */ }
   let validConfig = false
+  let parsedConfig: RecordValue = {}
   const configText = await readText(join(codexDir, 'config.toml'))
-  try { validConfig = configText !== null && !!parse(configText) }
+  try {
+    parsedConfig = configText === null ? {} : record(parse(configText))
+    validConfig = configText !== null
+  }
   catch { /* Configuration contents and errors may contain provider secrets. */ }
+  const trustState = record(record(parsedConfig.hooks).state)
+  const trustEntries = ccgHookTrustEntries(settings, codexDir)
+  const hookTrusted = trustEntries.length > 0 && trustEntries.every(e => record(trustState[e.key]).trusted_hash === e.hash)
   const marker = await readText(join(codexDir, '.ccg-version'))
   return [
     check('codex.agents', 'Codex mode', managedAgents ? 'pass' : 'fail', managedAgents ? 'CCG managed AGENTS.md installed' : 'CCG managed AGENTS.md missing', 'Run ccg codex-mode install.'),
     check('codex.artifacts', 'Codex files', present.every(Boolean) ? 'pass' : 'fail', `${present.filter(Boolean).length}/${required.length} managed agent and hook files`, 'Run ccg codex-mode install.'),
     check('codex.hook-registration', 'Codex hooks', hookRegistered ? 'pass' : 'fail', hookRegistered ? 'CCG workflow hook registered' : 'CCG workflow hook not registered', 'Run ccg codex-mode install.'),
+    ...(hookRegistered ? [check('codex.hook-trust', 'Codex hook trust', hookTrusted ? 'pass' : 'warn', hookTrusted ? 'CCG workflow hook trusted' : 'CCG workflow hook not trusted; codex-cli >= 0.129 skips it', 'Run ccg codex-mode install, or trust it in Codex with /hooks.')] : []),
     check('codex.config', 'Codex config', validConfig ? 'pass' : 'fail', validConfig ? 'Readable Codex TOML' : 'Missing or invalid Codex TOML', 'Run ccg codex-mode install or repair the existing Codex config.toml.'),
     check('codex.version', 'Codex marker', /^\d+\.\d+\.\d+(?:-[\w.-]+)?$/.test(marker?.trim() || '') ? 'pass' : 'fail', marker ? 'CCG version marker present' : 'CCG version marker missing', 'Run ccg codex-mode install.'),
   ]
@@ -299,7 +356,7 @@ export async function collectDoctorReport(deps: DoctorDependencies = {}): Promis
   const { names, invalid } = workflowInstalled ? selectedBackends(config) : { names: mode === 'codex' ? ['codex'] : [], invalid: false }
   const pureClaude = names.length === 1 && names[0] === 'claude' && !invalid
   const checks: DoctorCheck[] = [
-    check('runtime.node', 'Node.js', Number.parseInt(nodeVersion.slice(1)) >= 20 ? 'pass' : 'fail', nodeVersion, 'Install Node.js 20 or newer.'),
+    nodeVersionCheck(nodeVersion),
     result,
     check('installation.mode', 'Installation', mode === 'none' ? 'fail' : 'pass', mode === 'none' ? 'No CCG managed installation found' : `CCG ${mode} mode`),
   ]

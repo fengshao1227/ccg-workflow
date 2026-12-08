@@ -15,7 +15,7 @@ description: '多模型技术分析（并行执行）：{{BACKEND_PRIMARY}} 后�
 ## 你的角色
 
 你是**分析协调者**，编排多模型分析流程：
-- **ace-tool** – 代码上下文检索
+- **`{{MCP_SEARCH_TOOL}}`** – 代码上下文检索
 - **{{BACKEND_PRIMARY}}** – 后端/系统视角（**后端权威**）
 - **{{FRONTEND_PRIMARY}}** – 前端/用户视角（**前端权威**）
 - **Claude (自己)** – 综合见解
@@ -33,7 +33,7 @@ description: '多模型技术分析（并行执行）：{{BACKEND_PRIMARY}} 后�
 
 ```
 Bash({
-  command: "~/.claude/bin/codeagent-wrapper {{LITE_MODE_FLAG}}--progress --backend <{{BACKEND_PRIMARY}}|{{FRONTEND_PRIMARY}}> {{GEMINI_MODEL_FLAG}}{{GROK_MODEL_FLAG}}{{KIMI_MODEL_FLAG}}{{OPENCODE_MODEL_FLAG}}- \"{{WORKDIR}}\" <<'EOF'
+  command: "~/.claude/bin/codeagent-wrapper {{LITE_MODE_FLAG}}--progress --backend <{{BACKEND_PRIMARY}}|{{FRONTEND_PRIMARY}}> {{MODEL_FLAGS}}- \"{{WORKDIR}}\" <<'EOF'
 ROLE_FILE: <角色提示词路径>
 <TASK>
 需求：<增强后的需求（如未增强则用 $ARGUMENTS）>

@@ -2,7 +2,7 @@
 
 > [根目录](../CLAUDE.md) > **templates**
 
-**Last Updated**: 2026-04-10
+**Last Updated**: 2026-12-08 (v3.8.0)
 
 ---
 
@@ -10,13 +10,12 @@
 
 `templates/` 是 CCG Workflow 的"弹药库"。所有安装到用户 `~/.claude/` 的素材都从这里出发，经过 `src/utils/installer.ts` 模板变量替换后写入目标位置。职责涵盖：
 
-- **29 个斜杠命令** + **7 个子智能体**（→ `~/.claude/commands/ccg/` + `~/.claude/agents/ccg/`）
-- **19 个专家提示词**（Claude / Codex / Gemini 三组，→ `~/.claude/.ccg/prompts/`）
-- **100+ 技能文件**（质量关卡 + 10 大域知识秘典 + impeccable + 工具，→ `~/.claude/skills/ccg/`）
-- **2 个全局规则**（→ `~/.claude/rules/`）
+- **12 个核心命令 + 18 个 legacy 命令** + **7 个子智能体**（→ `~/.claude/commands/ccg/` + `~/.claude/agents/ccg/`）
+- **56 个专家提示词**（7 个后端 × 8 个角色，→ `~/.claude/.ccg/prompts/`）
+- **47 个 SKILL.md**（质量关卡 + 域知识 + impeccable + 工具 + 建站技能，→ `~/.claude/skills/ccg/`；v3.8.0 起 `skills/` 也是原生插件根）
+- **6 个 hook 脚本**（→ `~/.claude/hooks/ccg/`）、引擎策略、Codex 模式文件、spec 指南
+- **3 个全局规则**（→ `~/.claude/rules/`；`ccg-codegraph.md` 只在装了 codegraph 时安装）
 - **8 种输出风格**（→ `~/.claude/output-styles/`，由菜单命令安装）
-
-`commands-v2/` 和 `examples/` 目前无实际内容，详见末尾说明。
 
 ---
 
@@ -24,22 +23,25 @@
 
 | 目录 | 文件数 | 用途 | 安装目标 |
 |------|--------|------|----------|
-| `commands/` | 29 `.md` | 斜杠命令模板 | `~/.claude/commands/ccg/` |
+| `commands/` | 12 `.md` | 核心斜杠命令（默认安装） | `~/.claude/commands/ccg/` |
+| `commands-legacy/` | 18 `.md` | legacy 命令（可选安装） | `~/.claude/commands/ccg/` |
 | `commands/agents/` | 7 `.md` | 子智能体定义 | `~/.claude/agents/ccg/` |
-| `prompts/claude/` | 6 `.md` | Claude 专家提示词 | `~/.claude/.ccg/prompts/claude/` |
-| `prompts/codex/` | 6 `.md` | Codex 专家提示词 | `~/.claude/.ccg/prompts/codex/` |
-| `prompts/gemini/` | 7 `.md` | Gemini 专家提示词 | `~/.claude/.ccg/prompts/gemini/` |
-| `skills/` | 100+ | 技能文件（质量关卡 + 域知识 + 工具） | `~/.claude/skills/ccg/` |
-| `rules/` | 2 `.md` | 全局规则（质量关卡触发 + 域知识路由） | `~/.claude/rules/` |
+| `prompts/<后端>/` | 7 目录 × 8 `.md` | antigravity / claude / codex / gemini / grok / kimi / opencode 专家提示词 | `~/.claude/.ccg/prompts/<后端>/` |
+| `hooks/` | 6 `.js` | workflow-state / session-start / subagent-context / skill-router / session-guards + task-utils | `~/.claude/hooks/ccg/` |
+| `engine/` | — | 策略文件 + model-router + phase-guide | `~/.claude/.ccg/engine/` |
+| `codex/` | — | Codex 模式 AGENTS.md / config.toml / hooks | `~/.codex/` |
+| `spec/` | — | spec 指南 | — |
+| `skills/` | 47 个 SKILL.md | 技能文件（质量关卡 + 域知识 + 工具） | `~/.claude/skills/ccg/`；也是原生插件根 |
+| `rules/` | 3 `.md` | 全局规则（质量关卡触发 + 域知识路由 + codegraph） | `~/.claude/rules/` |
 | `output-styles/` | 8 `.md` | 输出风格（邪修/专业/猫娘/大小姐等） | `~/.claude/output-styles/`（菜单安装） |
-| `commands-v2/` | 0（仅空目录） | v2 命令结构重构预留，尚无内容 | 不安装 |
-| `examples/` | 0（仅目录结构） | `.claude/tasks/` 目录结构示例 | 不安装 |
 
 ---
 
-## commands/（29 个斜杠命令）
+## commands/ + commands-legacy/（12 个核心 + 18 个 legacy）
 
 所有命令均含 YAML frontmatter `description` 字段，Skill Registry 使用此字段生成命令索引。
+
+> 核心（`commands/`）：`go`、`init`、`context`、`commit`、`rollback`、`clean-branches`、`worktree` 和 5 个 `spec-*`。下面「开发工作流」「分析与优化」「代码质量」「Agent Teams」各表里除 `context.md` 外都在 `commands-legacy/`。
 
 ### 开发工作流（核心 8 个）
 
@@ -125,47 +127,26 @@
 
 ---
 
-## prompts/（19 个专家提示词）
+## prompts/（56 个专家提示词）
 
-专家提示词在 `codeagent-wrapper` 调用时通过 `--prompt-file` 注入，赋予模型特定领域角色。三组提示词覆盖相同角色，但针对各自模型的指令格式和上下文差异做了优化。
-
-### claude/（6 个）
+专家提示词在 `codeagent-wrapper` 调用时通过 `ROLE_FILE:` 注入，赋予模型特定领域角色。7 个后端目录（`antigravity/`、`claude/`、`codex/`、`gemini/`、`grok/`、`kimi/`、`opencode/`）各有同样 8 个角色：
 
 | 文件 | 角色 |
 |------|------|
-| `analyzer.md` | Claude 技术分析专家 |
-| `architect.md` | Claude 系统架构师 |
-| `debugger.md` | Claude 调试诊断专家 |
-| `optimizer.md` | Claude 性能优化专家 |
-| `reviewer.md` | Claude 代码审查员 |
-| `tester.md` | Claude 测试工程师 |
+| `analyzer.md` | 技术分析 |
+| `architect.md` | 架构设计 |
+| `builder.md` | 实施（v3.8.0 补齐 gemini / claude） |
+| `debugger.md` | 调试诊断 |
+| `frontend.md` | 前端开发（v3.8.0 补齐 codex / claude） |
+| `optimizer.md` | 性能优化 |
+| `reviewer.md` | 代码审查（wrapper 据此选用 `--review-effort`） |
+| `tester.md` | 测试 |
 
-### codex/（6 个）
-
-| 文件 | 角色 |
-|------|------|
-| `analyzer.md` | Codex 后端技术分析 |
-| `architect.md` | Codex 后端架构师 |
-| `debugger.md` | Codex 后端调试专家 |
-| `optimizer.md` | Codex 后端性能优化 |
-| `reviewer.md` | Codex 后端代码审查 |
-| `tester.md` | Codex 后端测试工程师 |
-
-### gemini/（7 个，比 claude/codex 多 `frontend.md`）
-
-| 文件 | 角色 |
-|------|------|
-| `analyzer.md` | Gemini 全栈技术分析 |
-| `architect.md` | Gemini 前端架构师 |
-| `debugger.md` | Gemini 前端调试专家 |
-| `frontend.md` | Gemini 前端开发专家（Gemini 专属） |
-| `optimizer.md` | Gemini 前端性能优化 |
-| `reviewer.md` | Gemini 前端代码审查 |
-| `tester.md` | Gemini 前端测试工程师 |
+提示词表头只列真实存在的命令，`template-references.test.ts` 检查模板里的 ROLE_FILE 路径都存在。
 
 ---
 
-## skills/（100+ 技能文件，Skill Registry 驱动）
+## skills/（47 个 SKILL.md，Skill Registry 驱动）
 
 ### 入口文件
 
@@ -196,7 +177,7 @@
 - `tools/gen-docs/scripts/doc_generator.js`
 - `tools/lib/shared.js`
 
-### domains/（10 大领域秘典）
+### domains/（11 个目录；npm 包 10 个领域 / 51 个文件，不含 security）
 
 纯知识型（`knowledge` 类型），触发关键词时 Claude 自动读取对应文件获取域专业知识（规则见 `rules/ccg-skill-routing.md`）。
 
@@ -294,6 +275,7 @@
 |------|------|
 | `ccg-skills.md` | 质量关卡自动触发规则：新模块 → gen-docs → verify-module → verify-security；>30 行变更 → verify-change → verify-quality |
 | `ccg-skill-routing.md` | 域知识路由规则（v2.0.0 新增）：关键词触发时自动 Read 对应 `domains/` 秘典，禁止凭训练记忆捏造域知识（v2.0.0+） |
+| `ccg-codegraph.md` | CodeGraph 使用规则（v3.1.6）。v3.8.0 起只在装了 codegraph 时安装；确定没装时，重装会删掉未改过的副本 |
 
 ---
 
@@ -303,16 +285,23 @@
 
 | 占位符 | 默认替换值 | 说明 |
 |--------|-----------|------|
-| `{{FRONTEND_PRIMARY}}` | `gemini` | 前端主模型，可配置为 `codex`/`claude` |
-| `{{BACKEND_PRIMARY}}` | `codex` | 后端主模型，可配置为 `gemini`/`claude` |
-| `{{FRONTEND_MODELS}}` | `["gemini"]` | 前端模型列表（JSON 数组） |
+| `{{FRONTEND_PRIMARY}}` | `antigravity` | 前端主模型，7 个后端任选 |
+| `{{BACKEND_PRIMARY}}` | `codex` | 后端主模型，7 个后端任选 |
+| `{{FRONTEND_MODELS}}` | `["antigravity"]` | 前端模型列表（JSON 数组） |
 | `{{BACKEND_MODELS}}` | `["codex"]` | 后端模型列表（JSON 数组） |
-| `{{REVIEW_MODELS}}` | `["codex","gemini"]` | 审查模型列表（JSON 数组） |
-| `{{GEMINI_MODEL_FLAG}}` | `--gemini-model gemini-3.1-pro-preview ` | 使用 gemini 时传给 wrapper，否则为空字符串（v2.1.14 修复：安装时替换，不留到运行时） |
+| `{{REVIEW_MODELS}}` | `["codex","antigravity"]` | 审查模型列表（JSON 数组） |
+| `{{ROUTING_MODE}}` | `smart` | 协作模式 |
+| `{{MODEL_FLAGS}}` | 默认只有 `--gemini-model …` / `--grok-model …`（用到对应后端时） | v3.8.0 起 wrapper 调用行统一用它。逐行替换：写死后端的行只带该后端；`<a\|b>` 行两者都带 `backend=` 前缀；`$MODEL` 和 `--parallel` 行带全部用到的后端。配置了 `routing.models` 时产出 `--model` / `--effort` / `--review-effort` |
+| `{{GEMINI_MODEL_FLAG}}` / `{{GROK_MODEL_FLAG}}` / `{{KIMI_MODEL_FLAG}}` / `{{OPENCODE_MODEL_FLAG}}` | `--<后端>-model … ` 或 `""` | 旧占位符，仍然支持，新模板别再用 |
+| `{{WORKDIR}}` | 不替换 | 运行时由模板指令用 `pwd` 取得，安装时原样保留 |
 | `{{LITE_MODE_FLAG}}` | `""` | 轻量模式时为 `--lite `，影响 codeagent-wrapper 行为 |
 | `{{MCP_SEARCH_TOOL}}` | `mcp__ace-tool__search_context` | MCP provider 注册表驱动，支持 ace-tool/contextweaver/fast-context/skip |
 
-**MCP provider 注册表**（`installer-template.ts:50`）：
+另有 `"{{HOOK_CONFIG_JSON}}"`（只出现在 hook 脚本里，替换为 hook 配置快照）。
+
+**MCP 条件块**（v3.8.0）：模板里点名 MCP 工具的段落包在 `ccg:if-mcp id[|id]` … 可选 `ccg:else` … `ccg:end` 三个 HTML 注释标记之间（完整写法见 `src/utils/installer-template.ts` 的 `MCP_BLOCK_RE`；本文件不写全，否则会被标记测试当成泄漏），按已安装的 MCP 清单保留或换成 else 分支；伪 id `search` 跟随 mcpProvider；清单未知时全部保留。标记只能出现在会被注入的目录里，测试检查成对且不泄漏。
+
+**MCP provider 注册表**（`installer-template.ts`）：
 
 ```
 ace-tool      → mcp__ace-tool__search_context        (param: query)
@@ -330,26 +319,19 @@ npm publish 精确白名单，以下路径打包发布：
 
 ```
 bin/ccg.mjs
-dist/                              # TypeScript 编译产物
-templates/commands/*.md            # 29 个命令（逐一列出，无通配）
-templates/commands/agents/         # 7 个子智能体（目录整体）
-templates/prompts/codex/           # 目录整体
-templates/prompts/gemini/*.md      # 7 个文件（逐一列出）
-templates/prompts/claude/          # 目录整体
+dist                               # TypeScript 编译产物
+templates/commands/                # 核心命令 + agents/（目录整体）
+templates/commands-legacy/         # 目录整体
+templates/engine/ hooks/ spec/ codex/
+templates/prompts/<后端>/          # codex / claude / antigravity / grok / kimi / opencode 为目录整体
+templates/prompts/gemini/*.md      # ⚠ 逐一列出（7 个），新增文件要手动加进 files
 templates/output-styles/           # 目录整体
 templates/skills/<子目录白名单>     # 不含 domains/security/（v3.6.7，npm 扫描 hold）
 templates/rules/                   # 目录整体
+dsh-ccg/...                        # 7 条白名单
 ```
 
-**未发布**：`templates/commands-v2/`、`templates/examples/`、源码 `src/`、测试、文档。
-
----
-
-## commands-v2/ 与 examples/ 说明
-
-**`commands-v2/`**：仅含一个空的 `agents/` 子目录（2026-03-25 创建），无任何 `.md` 文件。判断：v2 命令结构重构预留目录，尚处于空壳阶段，未进入实际开发，也不纳入 npm 发布。
-
-**`examples/parallel-execution/`**：含 `.claude/tasks/user-auth-20260117-1430` 目录结构（无文件）。这是 `team-exec` 工作流产生的 `.claude/tasks/` 目录的示例结构，用于文档展示，不安装到用户环境。
+**未发布**：源码 `src/`、测试、文档、`templates/CLAUDE.md`。
 
 ---
 

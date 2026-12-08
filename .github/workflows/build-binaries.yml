@@ -45,6 +45,9 @@ jobs:
             echo "::endgroup::"
           done
 
+          # Checksums for the installer (sha256sum format, bare filenames)
+          (cd ../artifacts && sha256sum codeagent-wrapper-* > SHA256SUMS && cat SHA256SUMS)
+
           echo "### Build artifacts" >> $GITHUB_STEP_SUMMARY
           ls -lh ../artifacts/ | awk 'NR>1{printf "- `%s` (%s)\n", $NF, $5}' >> $GITHUB_STEP_SUMMARY
 
@@ -71,6 +74,8 @@ jobs:
             | `codeagent-wrapper-windows-amd64.exe` | Windows | x64 |
             | `codeagent-wrapper-windows-arm64.exe` | Windows | ARM64 |
 
+            `SHA256SUMS` lists the SHA-256 of every binary; the installer verifies against it.
+
             > This release is automatically updated when `codeagent-wrapper/` source changes.
             > Mirror: Cloudflare R2 (auto-synced)
           files: artifacts/*
@@ -94,3 +99,5 @@ jobs:
             echo "Uploading $name → R2..."
             wrangler r2 object put "github/preset/$name" --file="$bin" --content-type=application/octet-stream --remote
           done
+          echo "Uploading SHA256SUMS → R2..."
+          wrangler r2 object put "github/preset/SHA256SUMS" --file=artifacts/SHA256SUMS --content-type=text/plain --remote

@@ -11,7 +11,7 @@ import {
   removeApiMartFromCodex,
   removeSponsorFromCodex,
 } from '../installer-codex-api'
-import { SPONSORS, getSponsor } from '../sponsors'
+import { RETIRED_SPONSOR_IDS, SPONSORS, getSponsor } from '../sponsors'
 
 vi.mock('node:os', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:os')>()
@@ -80,10 +80,16 @@ describe('SPONSORS registry', () => {
     expect(packy.codex.env_key).toBe('PACKYCODE_API_KEY')
     expect(packy.signupUrl).toContain('aff=m21P')
 
-    const x6 = getSponsor('x6ai')!
-    expect(x6.anthropicBaseUrl).toBe('https://api.x6.ai')
-    expect(x6.codex.base_url).toBe('https://api.x6.ai/v1')
-    expect(x6.codex.env_key).toBe('X6AI_API_KEY')
+    const modelgo = getSponsor('modelgo')!
+    expect(modelgo.anthropicBaseUrl).toBe('https://api.modelgo.ai')
+    expect(modelgo.codex.base_url).toBe('https://api.modelgo.ai/v1')
+    expect(modelgo.codex.env_key).toBe('MODELGO_API_KEY')
+    expect(modelgo.signupUrl).toContain('utm_content=install')
+  })
+
+  it('lists ModelGo first and no longer offers x6.ai', () => {
+    expect(SPONSORS.map(s => s.id)).toEqual(['modelgo', 'apimart', 'packycode'])
+    expect(getSponsor('x6ai')).toBeUndefined()
   })
 })
 
@@ -207,6 +213,27 @@ describe('configureAllSponsorsForCodex / removeAllSponsorsFromCodex', () => {
 
     expect(result.removed.sort()).toEqual(SPONSORS.map(s => s.id).sort())
     expect(await readConfig()).toEqual(before)
+  })
+
+  it('removeAll also cleans a retired sponsor table left by an older install', async () => {
+    // model_provider must sit above the first table to stay top-level.
+    await fs.writeFile(configPath, `model_provider = "x6ai"
+${EXISTING_CONFIG}
+[model_providers.x6ai]
+name = "x6.ai"
+base_url = "https://api.x6.ai/v1"
+wire_api = "responses"
+env_key = "X6AI_API_KEY"
+`, 'utf-8')
+
+    const result = await removeAllSponsorsFromCodex()
+    const config = await readConfig()
+
+    expect(RETIRED_SPONSOR_IDS).toContain('x6ai')
+    expect(result.removed).toContain('x6ai')
+    expect(config.model_providers).toBeUndefined()
+    expect(config.model_provider).toBeUndefined()
+    expect(config.mcp_servers.existing_thing.command).toBe('/usr/bin/true')
   })
 })
 

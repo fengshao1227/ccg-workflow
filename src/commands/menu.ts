@@ -18,7 +18,10 @@ import { init } from './init'
 import { update } from './update'
 import { manageSkillsMenu } from './skills'
 import { doctor } from './doctor'
-import { promptOpencodeModel } from '../utils/model-selection'
+import { backupMenu } from './backup'
+import { snapshotSafe } from '../utils/backup'
+import { promptRoutingModelOptions } from '../utils/model-selection'
+import { pickModelFields, resolveBackendOptions } from '../utils/backend-models'
 import { isWindows } from '../utils/platform'
 
 const execAsync = promisify(exec)
@@ -130,6 +133,18 @@ function groupSep(label: string): InstanceType<typeof inquirer.Separator> {
 // Main Menu
 // ═══════════════════════════════════════════════════════
 
+const MENU_SNAPSHOT_REASONS: Record<string, string> = {
+  '3': 'menu-mcp',
+  '4': 'menu-api',
+  '5': 'menu-output-style',
+  '6': 'menu-model-routing',
+  'X': 'menu-codex-mode',
+  'D': 'menu-dsh',
+  'T': 'menu-tools',
+  'S': 'menu-skills',
+  '-': 'menu-uninstall',
+}
+
 export async function showMainMenu(): Promise<void> {
   while (true) {
     // Read config for status display
@@ -159,7 +174,7 @@ export async function showMainMenu(): Promise<void> {
     })
 
     const { action } = await inquirer.prompt([{
-      type: 'list',
+      type: 'select',
       name: 'action',
       message: i18n.t('menu:title'),
       pageSize: 20,
@@ -181,6 +196,7 @@ export async function showMainMenu(): Promise<void> {
         groupSep('CCG'),
         item('S', isZh ? 'Skills 管理' : 'Manage Skills', isZh ? '按需安装、更新与移除技能' : 'Select, update and remove skills'),
         item('V', isZh ? '环境诊断' : 'Doctor', isZh ? '检查安装模式、模型路由与技能' : 'Check modes, routing and skills'),
+        item('B', i18n.t('backup:menuLabel'), i18n.t('backup:menuDesc')),
         item('H', i18n.t('menu:options.help'), isZh ? '查看全部斜杠命令' : 'View all slash commands'),
         item('-', i18n.t('menu:options.uninstall'), isZh ? '移除 CCG 配置' : 'Remove CCG config'),
 
@@ -188,6 +204,10 @@ export async function showMainMenu(): Promise<void> {
         { name: `  ${ansis.red('Q.')} ${i18n.t('menu:options.exit')}`, value: 'Q' },
       ],
     }])
+
+    // Actions that write user config get a backup first (init/update take their own)
+    const snapshotReason = MENU_SNAPSHOT_REASONS[action]
+    if (snapshotReason) await snapshotSafe(snapshotReason)
 
     switch (action) {
       case '1':
@@ -231,6 +251,9 @@ export async function showMainMenu(): Promise<void> {
         break
       case 'V':
         await doctor()
+        break
+      case 'B':
+        await backupMenu()
         break
       case 'Q':
         console.log()
@@ -350,7 +373,7 @@ async function configApi(): Promise<void> {
   }
 
   const { apiProvider } = await inquirer.prompt([{
-    type: 'list',
+    type: 'select',
     name: 'apiProvider',
     message: i18n.t('menu:api.providerPrompt'),
     choices: [
@@ -366,7 +389,7 @@ async function configApi(): Promise<void> {
   // ANTHROPIC_* writing below never runs for this choice.
   if (apiProvider === 'gemini-cli') {
     const { action } = await inquirer.prompt([{
-      type: 'list',
+      type: 'select',
       name: 'action',
       message: i18n.t('init:api.geminiCliActionPrompt'),
       choices: [
@@ -531,25 +554,24 @@ async function configModelRouting(): Promise<void> {
   // Show current routing
   const currentFrontend = config?.routing?.frontend?.primary || 'antigravity'
   const currentBackend = config?.routing?.backend?.primary || 'codex'
-  const currentGeminiModel = config?.routing?.geminiModel || 'gemini-3.1-pro-preview'
-  const currentGrokModel = config?.routing?.grokModel || 'grok-4.5'
-  const currentKimiModel = config?.routing?.kimiModel || ''
-  const currentOpencodeModel = config?.routing?.opencodeModel || ''
+  const describe = (b: string): string => {
+    const o = resolveBackendOptions(config.routing, b)
+    const parts = [o.model || (isZh ? 'CLI 默认' : 'CLI default')]
+    if (o.effort)
+      parts.push(`effort ${o.effort}`)
+    if (o.reviewEffort)
+      parts.push(`review ${o.reviewEffort}`)
+    return parts.join(' · ')
+  }
 
   console.log(ansis.gray(`  ${i18n.t('init:model.currentRouting')}:`))
-  console.log(`  ${ansis.cyan('Frontend:')} ${ansis.green(currentFrontend)}`)
-  console.log(`  ${ansis.cyan('Backend:')}  ${ansis.blue(currentBackend)}`)
-  if (currentFrontend === 'gemini' || currentBackend === 'gemini') {
-    console.log(`  ${ansis.cyan('Gemini:')}   ${ansis.gray(currentGeminiModel)}`)
-  }
-  if (currentFrontend === 'grok' || currentBackend === 'grok') {
-    console.log(`  ${ansis.cyan('Grok:')}     ${ansis.gray(currentGrokModel)}`)
-  }
+  console.log(`  ${ansis.cyan('Frontend:')} ${ansis.green(currentFrontend)} ${ansis.gray(describe(currentFrontend))}`)
+  console.log(`  ${ansis.cyan('Backend:')}  ${ansis.blue(currentBackend)} ${ansis.gray(describe(currentBackend))}`)
   console.log()
 
   // Frontend model selection
   const { selectedFrontend } = await inquirer.prompt([{
-    type: 'list',
+    type: 'select',
     name: 'selectedFrontend',
     message: i18n.t('init:model.selectFrontend'),
     choices: [
@@ -566,7 +588,7 @@ async function configModelRouting(): Promise<void> {
 
   // Backend model selection
   const { selectedBackend } = await inquirer.prompt([{
-    type: 'list',
+    type: 'select',
     name: 'selectedBackend',
     message: i18n.t('init:model.selectBackend'),
     choices: [
@@ -581,70 +603,12 @@ async function configModelRouting(): Promise<void> {
     default: currentBackend,
   }])
 
-  // Gemini model name (if gemini is selected for any role)
-  let geminiModel = currentGeminiModel
-  if (selectedFrontend === 'gemini' || selectedBackend === 'gemini') {
-    const { selectedGeminiModel } = await inquirer.prompt([{
-      type: 'list',
-      name: 'selectedGeminiModel',
-      message: i18n.t('init:model.selectGeminiModel'),
-      choices: [
-        { name: `gemini-3.1-pro-preview ${ansis.green(`(${i18n.t('init:model.recommended')})`)}`, value: 'gemini-3.1-pro-preview' },
-        { name: 'gemini-2.5-flash', value: 'gemini-2.5-flash' },
-        { name: `${i18n.t('init:model.custom')}`, value: 'custom' },
-      ],
-      default: currentGeminiModel,
-    }])
-
-    if (selectedGeminiModel === 'custom') {
-      const { customModel } = await inquirer.prompt([{
-        type: 'input',
-        name: 'customModel',
-        message: i18n.t('init:model.enterCustomModel'),
-        validate: (v: string) => v.trim() !== '' || i18n.t('init:model.enterCustomModel'),
-      }])
-      geminiModel = customModel.trim()
-    }
-    else {
-      geminiModel = selectedGeminiModel
-    }
-  }
-
-  // Grok model name (if grok is selected for any role)
-  let grokModel = currentGrokModel
-  if (selectedFrontend === 'grok' || selectedBackend === 'grok') {
-    const { selectedGrokModel } = await inquirer.prompt([{
-      type: 'list',
-      name: 'selectedGrokModel',
-      message: i18n.t('init:model.selectGrokModel'),
-      choices: [
-        { name: `grok-4.5 ${ansis.green(`(${i18n.t('init:model.recommended')})`)}`, value: 'grok-4.5' },
-        { name: 'grok-composer-2.5-fast', value: 'grok-composer-2.5-fast' },
-        { name: `${i18n.t('init:model.custom')}`, value: 'custom' },
-      ],
-      default: currentGrokModel,
-    }])
-
-    if (selectedGrokModel === 'custom') {
-      const { customModel } = await inquirer.prompt([{
-        type: 'input',
-        name: 'customModel',
-        message: i18n.t('init:model.enterCustomModel'),
-        validate: (v: string) => v.trim() !== '' || i18n.t('init:model.enterCustomModel'),
-      }])
-      grokModel = customModel.trim()
-    }
-    else {
-      grokModel = selectedGrokModel
-    }
-  }
-
-  // Check if anything changed
-  let opencodeModel = currentOpencodeModel
-  if (selectedFrontend === 'opencode' || selectedBackend === 'opencode') {
-    opencodeModel = await promptOpencodeModel(currentOpencodeModel, isZh)
-  }
-  if (selectedFrontend === currentFrontend && selectedBackend === currentBackend && geminiModel === currentGeminiModel && grokModel === currentGrokModel && opencodeModel === currentOpencodeModel) {
+  // Model + reasoning effort per chosen backend (CLI default = no flag)
+  const modelRouting = pickModelFields(config.routing)
+  await promptRoutingModelOptions(modelRouting, [selectedFrontend, selectedBackend] as any, isZh)
+  const chosen = [selectedFrontend, selectedBackend]
+  const snapshot = (r: Parameters<typeof resolveBackendOptions>[0]) => JSON.stringify(chosen.map(b => resolveBackendOptions(r, b)))
+  if (selectedFrontend === currentFrontend && selectedBackend === currentBackend && snapshot(modelRouting) === snapshot(config.routing)) {
     console.log(ansis.gray(`  ${i18n.t('common:configNotModified')}`))
     return
   }
@@ -665,10 +629,7 @@ async function configModelRouting(): Promise<void> {
       models: [...new Set([selectedFrontend, selectedBackend])] as any,
       strategy: 'parallel',
     }
-    config.routing.geminiModel = geminiModel
-    config.routing.grokModel = grokModel
-    config.routing.kimiModel = currentKimiModel
-    config.routing.opencodeModel = opencodeModel
+    Object.assign(config.routing, modelRouting)
     await writeCcgConfig(config)
   }
 
@@ -713,7 +674,7 @@ async function configOutputStyle(): Promise<void> {
   console.log()
 
   const { style } = await inquirer.prompt([{
-    type: 'list',
+    type: 'select',
     name: 'style',
     message: i18n.t('menu:style.selectStyle'),
     choices: OUTPUT_STYLES.map(s => ({
@@ -803,7 +764,7 @@ async function handleDshPlugin(): Promise<void> {
   console.log()
 
   const { action } = await inquirer.prompt([{
-    type: 'list',
+    type: 'select',
     name: 'action',
     message: isZh ? '选择操作' : 'Select action',
     choices: [
@@ -864,7 +825,7 @@ async function handleCodexMode(): Promise<void> {
   console.log()
 
   const { action } = await inquirer.prompt([{
-    type: 'list',
+    type: 'select',
     name: 'action',
     message: isZh ? '选择操作' : 'Select action',
     choices: [
@@ -989,7 +950,7 @@ async function handleInstallClaude(): Promise<void> {
   const isLinux = process.platform === 'linux'
 
   const { method } = await inquirer.prompt([{
-    type: 'list',
+    type: 'select',
     name: 'method',
     message: i18n.t('menu:claude.selectMethod'),
     choices: [
@@ -1151,7 +1112,7 @@ async function handleTools(): Promise<void> {
   console.log()
 
   const { tool } = await inquirer.prompt([{
-    type: 'list',
+    type: 'select',
     name: 'tool',
     message: i18n.t('menu:tools.title'),
     choices: [
@@ -1193,7 +1154,7 @@ async function handleCCometixLine(): Promise<void> {
   console.log()
 
   const { action } = await inquirer.prompt([{
-    type: 'list',
+    type: 'select',
     name: 'action',
     message: i18n.t('menu:tools.cclineAction'),
     choices: [

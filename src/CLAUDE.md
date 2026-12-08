@@ -2,7 +2,7 @@
 
 > [根目录](../CLAUDE.md) > **src**
 
-**Last Updated**: 2026-09-15
+**Last Updated**: 2026-12-08 (v3.8.0)
 
 ---
 
@@ -34,12 +34,21 @@
 
 | 命令 | 别名 | 说明 | 实现文件 |
 |------|------|------|----------|
-| `ccg` (默认) | — | 显示交互式菜单 | `commands/menu.ts:showMainMenu()` |
+| `ccg` (默认) | `ccg menu` | 显示交互式菜单（cac 7 拒绝多余参数，所以 `menu` 必须注册成别名） | `commands/menu.ts:showMainMenu()` |
 | `ccg init` | `ccg i` | 4 步交互安装向导 | `commands/init.ts:init()` |
+| `ccg update` | — | 更新模板 / hooks / binary（交互式，无 TTY 拒绝；v3.8.0 起才注册） | `commands/update.ts` |
+| `ccg backup [list\|restore\|prune]` | — | 配置快照：`--json` / `--yes`（无 TTY 恢复必须）/ `--keep N`（默认 20） | `commands/backup.ts` + `utils/backup.ts` |
+| `ccg doctor` / `ccg status` | — | 健康检查（`--json`）/ 安装概况 | `commands/doctor.ts` + `utils/doctor-checks.ts` |
+| `ccg skills <catalog\|list\|install\|update\|remove>` | — | 原生技能管理 | `commands/skills.ts` |
+| `ccg codex-mode <install\|uninstall>` / `ccg uninstall` | — | 非交互安装 / 卸载 | `cli-setup.ts` |
 | `ccg diagnose-mcp` | — | 诊断 MCP 配置问题 | `commands/diagnose-mcp.ts:diagnoseMcp()` |
 | `ccg fix-mcp` | — | 修复 Windows MCP 配置 | `commands/diagnose-mcp.ts:fixMcp()` |
 | `ccg config mcp` | — | 配置 MCP Token | `commands/config-mcp.ts:configMcp()` |
 | `ccg dsh <action>` | — | 把 CCG 装进 DeepSeek Harness 配置档 | `utils/installer-dsh.ts` |
+
+未知命令或参数：`runCli` 捕获 cac 7 的 `CACError`，打印一行错误加 `ccg --help` 提示，不输出堆栈。
+
+**改配置前自动快照**（v3.8.0）：init 写入前、update、uninstall、codex-mode install/uninstall、dsh install/uninstall、菜单里写配置的操作都会先调 `snapshotSafe()`（失败只警告）。快照在 `~/.claude/.ccg/backups/`（0700 / 0600），卸载时保留。
 
 **全局选项**：`--lang/-l`（覆盖语言）、`--force/-f`（强制覆盖）、`--skip-prompt/-s`（非交互模式）、`--frontend/-F`、`--backend/-B`、`--mode/-m`、`--install-dir/-d`
 
@@ -72,12 +81,15 @@ export { getCurrentVersion, checkForUpdates, compareVersions } from './utils/ver
 
 ## 源码结构
 
-### commands/（5 文件）
+### commands/（8 文件）
 
 | 文件 | 核心函数 | 职责 |
 |------|----------|------|
 | `init.ts` | `init(options)` | 4 步安装向导（API 提供方→模型路由→MCP 工具→性能模式），orchestrate installWorkflows |
 | `menu.ts` | `showMainMenu()` | ASCII Art 主菜单，CJK 宽度感知对齐，6 功能选项循环 |
+| `backup.ts` | `backupCommand()` / `backupMenu()` | `ccg backup` 和菜单 B：列表只显示路径、大小、sha，不显示内容（快照里有 API key）|
+| `doctor.ts` | `doctor()` / `status()` | 健康检查（Node 按 engines、hook 数量按表计算、hook timeout >600s 警告、护栏 hook 可选）/ 安装概况 |
+| `skills.ts` | — | `ccg skills` 原生技能管理（v3.7.0）|
 | `update.ts` | `update()` | 检查 npm 版本，触发 `npx ccg-workflow@latest init --skip-prompt --skip-mcp` |
 | `config-mcp.ts` | `configMcp()` | 独立 MCP Token 配置交互 |
 | `diagnose-mcp.ts` | `diagnoseMcp()`, `fixMcp()` | 诊断 `~/.claude.json` MCP 配置，Windows 修复 |
@@ -86,12 +98,14 @@ export { getCurrentVersion, checkForUpdates, compareVersions } from './utils/ver
 
 ```
 Step 0: 语言选择（首次/已保存跳过）
-Step 1/4: API 提供方（官方 / 第三方 / APIMart 赞助商 / PackyCode 赞助商 / 跳过）
-Step 2/4: 模型路由（Frontend: Gemini|Codex, Backend: Codex|Gemini, Gemini 型号）
-Step 3/4: MCP 工具多选（ace-tool ✓, context7 ✓, fast-context, grok-search, contextweaver）
+Step 1/4: API 提供方（官方 / 第三方 / ModelGo / APIMart / PackyCode 赞助商 / 跳过）
+Step 2/4: 模型路由（前端默认 antigravity、后端默认 codex，7 个后端可选）+ 每个选中后端的模型 / effort / 审查 effort（纯 Claude Code 不问）
+Step 3/4: MCP 工具多选（ace-tool ✓, context7 ✓, fast-context, grok-search, contextweaver, codegraph）
 Step 4/4: 性能模式（standard|lite）+ Impeccable 可选安装
-→ 安装摘要确认 → installWorkflows() → MCP 安装 → permissions.allow → context7 → MCP 三端同步
+→ 安装摘要确认 → snapshotSafe('init') → installWorkflows()（plannedMcpServers = 稍后要装的 server，用于渲染 ccg:if-mcp 块）→ MCP 安装 → permissions.allow → context7 → MCP 三端同步
 ```
+
+**提示类型**：inquirer 15 没有 `list`，所有单选一律 `select`，`default` 传 choice 的 value。
 
 **`menu.ts` CJK 对齐**（`src/commands/menu.ts:29`）：`visWidth()` 函数对 CJK 字符计宽 2，emoji 和全角符号同理，`pad()` 基于此对齐菜单列。
 
@@ -120,7 +134,7 @@ v1.7.83 将原 1878 行单文件拆分为 5 个聚焦模块，各自边界清晰
 → ensureDir (commands/ccg, .ccg, .ccg/prompts)
 → installCommandFiles()      # templates/commands/*.md → ~/.claude/commands/ccg/
 → installAgentFiles()        # templates/commands/agents/*.md → ~/.claude/agents/ccg/
-→ installPromptFiles()       # templates/prompts/{codex,gemini,claude}/ → ~/.claude/.ccg/prompts/
+→ installPromptFiles()       # templates/prompts/<7 个后端>/ → ~/.claude/.ccg/prompts/
 → installSkillFiles()        # templates/skills/ → ~/.claude/skills/ccg/（递归拷贝 + 路径替换）
 → installSkillGeneratedCommands()  # Skill Registry → 生成额外 slash commands
 → installRuleFiles()         # templates/rules/*.md → ~/.claude/rules/
@@ -131,7 +145,7 @@ v1.7.83 将原 1878 行单文件拆分为 5 个聚焦模块，各自边界清晰
 #### Binary 管理（`src/utils/installer.ts:61`）
 
 ```typescript
-const EXPECTED_BINARY_VERSION = '5.10.0'  // 必须与 codeagent-wrapper/main.go 中 version 常量保持一致
+const EXPECTED_BINARY_VERSION = '5.17.0'  // 必须与 codeagent-wrapper/main.go 中 version 常量保持一致
 
 // 双源下载策略（优先国内 CDN）：
 const BINARY_SOURCES = [
@@ -231,10 +245,11 @@ export async function changeLanguage(lang: SupportedLang): Promise<void>
 | 类型 | 用途 |
 |------|------|
 | `SupportedLang` | `'zh-CN' \| 'en'` |
-| `ModelType` | `'codex' \| 'gemini' \| 'claude'` |
+| `ModelType` | `'codex' \| 'gemini' \| 'claude' \| 'antigravity' \| 'grok' \| 'kimi' \| 'opencode'` |
+| `BackendModelOptions` | `{ model, effort?, reviewEffort? }`，存于 `routing.models.<backend>`（v3.8.0）|
 | `CollaborationMode` | `'parallel' \| 'smart' \| 'sequential'` |
 | `RoutingStrategy` | `'parallel' \| 'fallback' \| 'round-robin'` |
-| `ModelRouting` | 前端/后端/review 的模型列表 + 策略 + Gemini 型号 |
+| `ModelRouting` | 前端/后端/review 的模型列表 + 策略 + `models`（各后端 model/effort）+ 旧 `geminiModel`/`grokModel`/`kimiModel`/`opencodeModel`。默认 `createDefaultRouting()`：前端 antigravity、后端 codex、review codex+antigravity |
 | `CcgConfig` | 完整配置结构（general + routing + workflows + paths + mcp + performance）|
 | `WorkflowConfig` | 单个工作流定义（id, name, commands[], category, order）|
 | `InitOptions` | `init()` 函数参数（lang, skipPrompt, skipMcp, force, frontend, backend, ...）|
@@ -250,14 +265,19 @@ export async function changeLanguage(lang: SupportedLang): Promise<void>
 
 | 占位符 | 替换为 | 说明 |
 |--------|--------|------|
-| `{{FRONTEND_PRIMARY}}` | `gemini` / `codex` | 前端主模型 |
-| `{{BACKEND_PRIMARY}}` | `codex` / `gemini` | 后端主模型 |
+| `{{FRONTEND_PRIMARY}}` | 默认 `antigravity` | 前端主模型（7 个后端任选） |
+| `{{BACKEND_PRIMARY}}` | 默认 `codex` | 后端主模型 |
 | `{{FRONTEND_MODELS}}` | JSON 数组 | 前端模型列表 |
 | `{{BACKEND_MODELS}}` | JSON 数组 | 后端模型列表 |
 | `{{REVIEW_MODELS}}` | JSON 数组 | 审查模型列表 |
-| `{{GEMINI_MODEL_FLAG}}` | `--gemini-model xxx ` 或 `""` | v2.1.14 修复：安装时替换，不留到运行时 |
+| `{{ROUTING_MODE}}` | `smart` 等 | 协作模式 |
+| `{{MODEL_FLAGS}}` | 该行用到的后端的 `--model` / `--effort` / `--review-effort`（可带 `backend=` 前缀） | v3.8.0，逐行替换，见 `backend-models.ts`。默认配置只产出 `--gemini-model` / `--grok-model`，兼容 5.17 之前的 wrapper |
+| `{{GEMINI_MODEL_FLAG}}` / `{{GROK_MODEL_FLAG}}` / `{{KIMI_MODEL_FLAG}}` / `{{OPENCODE_MODEL_FLAG}}` | `--<后端>-model xxx ` 或 `""` | 旧占位符，行级感知替换，仍然支持；新模板用 `{{MODEL_FLAGS}}` |
 | `{{LITE_MODE_FLAG}}` | `--lite ` 或 `""` | 轻量模式标志 |
-| `{{MCP_SEARCH_TOOL}}` | `mcp__ace-tool__search_context` 等 | MCP provider 注册表驱动 |
+| `{{MCP_SEARCH_TOOL}}` / `{{MCP_SEARCH_PARAM}}` | `mcp__ace-tool__search_context` 等 | MCP provider 注册表驱动 |
+| `"{{HOOK_CONFIG_JSON}}"` | hook 配置快照（JSON 字符串，含各后端 `wrapperFlags`） | 只用于 hook 脚本 |
+
+**MCP 条件块**（v3.8.0）：`<!-- ccg:if-mcp id[|id] -->…[<!-- ccg:else -->…]<!-- ccg:end -->` 按 `mcpServers` 清单解析；伪 id `search` 跟随 mcpProvider；清单未知时保留全部内容（3.8 之前的行为）。清单来自 `detectInstalledMcpServers()`（`~/.claude.json` 用户级 + 本次计划安装的）。`ccg config mcp` 增删后 `refreshMcpDependentFiles()` 只重渲已安装的相关文件。
 
 **PACKAGE_ROOT 解析**（`src/utils/installer-template.ts:17`）：从 `__dirname` 向上最多遍历 10 层，找到包含 `package.json` **且** `templates/` 目录的路径。深度从 5 扩展到 10 是为了兼容 Windows npm 缓存深层路径（`AppData\Local\npm-cache\_npx\<hash>\node_modules\...`）。
 
@@ -272,7 +292,7 @@ pnpm typecheck
 # 构建（unbuild → dist/cli.mjs + dist/index.mjs，inline 所有依赖）
 pnpm build
 
-# 测试（204 用例）
+# 测试（455 用例）
 pnpm test
 
 # 发布 —— 不要本地 npm publish；推 tag 由 GitHub Actions 经 OIDC 发布
@@ -304,20 +324,22 @@ defineBuildConfig({
 
 | 包 | 版本 | 用途 |
 |----|------|------|
-| `cac` | `^6.7.14` | CLI 框架，`cli-setup.ts` 命令注册 |
-| `inquirer` | `^12.9.6` | 交互式提示（list/checkbox/password/confirm） |
-| `ora` | `^9.0.0` | 终端 spinner，安装过程进度展示 |
-| `ansis` | `^4.1.0` | 终端颜色，零依赖替代 chalk |
-| `fs-extra` | `^11.3.2` | `ensureDir`, `pathExists`, `copy` 等便捷 fs 操作 |
-| `smol-toml` | `^1.4.2` | 解析 `~/.codex/config.toml`（Codex MCP 同步） |
-| `i18next` | — | 国际化框架 |
-| `pathe` | — | 跨平台路径操作（统一用 `/` 分隔符，避免 Windows `\` 问题）|
+| `cac` | `^7.1.1` | CLI 框架，`cli-setup.ts` 命令注册 |
+| `inquirer` | `^15.0.0` | 交互式提示（select/checkbox/password/confirm；没有 `list`） |
+| `ora` | `^10.0.0` | 终端 spinner，安装过程进度展示 |
+| `ansis` | `^4.5.0` | 终端颜色，零依赖替代 chalk |
+| `fs-extra` | `^11.4.1` | `ensureDir`, `pathExists`, `copy` 等便捷 fs 操作 |
+| `smol-toml` | `^1.9.1` | 解析 `~/.codex/config.toml`（Codex MCP 同步） |
+| `i18next` | `^27.2.11` | 国际化框架（26 起没有 support notice） |
+| `pathe` | `^2.0.3` | 跨平台路径操作（统一用 `/` 分隔符，避免 Windows `\` 问题）|
+
+Node.js `^22.22.2 || ^24.15.0 || >=26`；开发依赖 TypeScript `~6.0.3`、vitest `5.1.2`、@types/node `^26`；没有 eslint。
 
 ---
 
 ## 测试覆盖
 
-`src/utils/__tests__/` 下 13 个测试文件，204 用例：
+`src/**/__tests__/` 下 32 个测试文件，455 用例（2 个按平台跳过；2026-12-08 `pnpm test` 实测）。下表只列部分：
 
 | 测试文件 | 覆盖内容 |
 |----------|----------|
