@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import fs from 'fs-extra'
+import type { BinaryChecksumStatus } from '../types'
 
 /** Checksum manifest published next to the binaries, in `sha256sum` format. */
 export const CHECKSUM_FILE = 'SHA256SUMS'
@@ -17,14 +18,7 @@ export interface BinarySource { name: string, url: string, timeoutMs: number }
  * - `unverified`: no manifest from any source (releases built before SHA256SUMS
  *   existed) or no entry for the asset. Soft-fail during the transition.
  */
-export type BinaryChecksumStatus = 'verified' | 'unverified'
-
-declare module '../types' {
-  interface InstallResult {
-    /** SHA256SUMS outcome for a freshly downloaded wrapper; absent when no download happened. */
-    binChecksum?: BinaryChecksumStatus
-  }
-}
+export type { BinaryChecksumStatus }
 
 export interface BinaryDownloadOutcome {
   ok: boolean

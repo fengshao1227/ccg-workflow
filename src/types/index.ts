@@ -110,7 +110,11 @@ export interface InstallResult {
   configPath: string
   binPath?: string
   binInstalled?: boolean
+  /** SHA256SUMS outcome for a freshly downloaded wrapper; absent when no download happened. */
+  binChecksum?: BinaryChecksumStatus
 }
+
+export type BinaryChecksumStatus = 'verified' | 'unverified'
 
 // ace-tool 配置
 export interface AceToolConfig {
