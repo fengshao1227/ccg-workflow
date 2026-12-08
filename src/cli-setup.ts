@@ -1,4 +1,5 @@
 import type { CAC } from 'cac'
+import cac from 'cac'
 import type { CliOptions } from './types'
 import ansis from 'ansis'
 import { version } from '../package.json'
@@ -10,6 +11,7 @@ import { diagnoseMcp, fixMcp } from './commands/diagnose-mcp'
 import { init } from './commands/init'
 import { showMainMenu } from './commands/menu'
 import { registerSkillCommands } from './commands/skills'
+import { update } from './commands/update'
 import { i18n, initI18n } from './i18n'
 import { readCcgConfig } from './utils/config'
 import { installCodexMode, uninstallCodexMode, uninstallWorkflows } from './utils/installer'
@@ -26,6 +28,7 @@ function customizeHelp(sections: any[]): any[] {
     body: [
       `  ${ansis.cyan('ccg')}              ${i18n.t('cli:help.commandDescriptions.showMenu')}`,
       `  ${ansis.cyan('ccg init')} | ${ansis.cyan('i')}     ${i18n.t('cli:help.commandDescriptions.initConfig')}`,
+      `  ${ansis.cyan('ccg update')}       ${i18n.t('cli:help.commandDescriptions.update')}`,
       `  ${ansis.cyan('ccg config mcp')}   ${i18n.t('cli:help.commandDescriptions.configMcp')}`,
       `  ${ansis.cyan('ccg diagnose-mcp')} ${i18n.t('cli:help.commandDescriptions.diagnoseMcp')}`,
       `  ${ansis.cyan('ccg fix-mcp')}      ${i18n.t('cli:help.commandDescriptions.fixMcp')}`,
@@ -124,6 +127,18 @@ export async function setupCommands(cli: CAC): Promise<void> {
         await initI18n(options.lang)
       }
       await init(options)
+    })
+
+  // Update command (interactive: confirms, may ask to reconfigure routing)
+  cli
+    .command('update', i18n.t('cli:help.commandDescriptions.update'))
+    .action(async () => {
+      if (!process.stdin.isTTY) {
+        console.error(ansis.red(`✗ ${i18n.t('cli:errors.updateNeedsTty')}`))
+        process.exitCode = 1
+        return
+      }
+      await update()
     })
 
   // Diagnose MCP command
@@ -266,4 +281,30 @@ export async function setupCommands(cli: CAC): Promise<void> {
 
   cli.help(sections => customizeHelp(sections))
   cli.version(version)
+}
+
+function isCacError(error: unknown): error is Error {
+  return error instanceof Error && error.name === 'CACError'
+}
+
+/** cac throws CACError for bad input; show one line + a hint instead of a stack trace. */
+function reportCliError(cli: CAC, error: Error): void {
+  const unknown = cli.matchedCommand?.name === '' && error.message.startsWith('Unused args') && cli.args.length > 0
+  const message = unknown ? i18n.t('cli:errors.unknownCommand', { command: String(cli.args[0]) }) : error.message
+  console.error(ansis.red(`✗ ${message}`))
+  console.error(ansis.gray(`  ${i18n.t('cli:errors.helpHint')}`))
+}
+
+export async function runCli(argv: string[] = process.argv): Promise<void> {
+  const cli = cac('ccg')
+  await setupCommands(cli)
+  try {
+    cli.parse(argv, { run: false })
+    await cli.runMatchedCommand()
+  }
+  catch (error) {
+    if (!isCacError(error)) throw error
+    reportCliError(cli, error)
+    process.exitCode = 1
+  }
 }

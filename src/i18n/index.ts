@@ -39,6 +39,7 @@ const zhCN = {
         configMcp: '配置 MCP Token',
         diagnoseMcp: '诊断 MCP 配置问题',
         fixMcp: '修复 Windows MCP 配置',
+        update: '更新 CCG 到最新版本（交互式）',
       },
       shortcuts: '快捷方式:',
       shortcutDescriptions: {
@@ -65,6 +66,11 @@ const zhCN = {
         customModels: '自定义模型配置',
         parallelMode: '使用并行协作模式',
       },
+    },
+    errors: {
+      unknownCommand: '未知命令：{{command}}',
+      helpHint: '运行 ccg --help 查看用法',
+      updateNeedsTty: 'ccg update 是交互式命令，请在终端里运行',
     },
   },
   init: {
@@ -554,6 +560,7 @@ const en: typeof zhCN = {
         configMcp: 'Configure MCP Token',
         diagnoseMcp: 'Diagnose MCP configuration issues',
         fixMcp: 'Fix Windows MCP configuration',
+        update: 'Update CCG to the latest version (interactive)',
       },
       shortcuts: 'Shortcuts:',
       shortcutDescriptions: {
@@ -580,6 +587,11 @@ const en: typeof zhCN = {
         customModels: 'Custom model configuration',
         parallelMode: 'Use parallel collaboration mode',
       },
+    },
+    errors: {
+      unknownCommand: 'Unknown command: {{command}}',
+      helpHint: 'Run ccg --help for usage',
+      updateNeedsTty: 'ccg update is interactive; run it in a terminal',
     },
   },
   init: {
