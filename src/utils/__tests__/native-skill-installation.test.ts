@@ -38,7 +38,7 @@ describe('native skill integration', () => {
     expect(knowledgeRules).not.toContain('domains/development')
     const hook = join(root, 'hooks', 'ccg', 'skill-router.js')
     const output = execFileSync(process.execPath, [hook], { input: JSON.stringify({ prompt: '双模型审查' }), encoding: 'utf8' })
-    expect(JSON.parse(output).hookSpecificOutput.additionalContext).toContain("--opencode-model 'deepseek/model-example'")
+    expect(JSON.parse(output).hookSpecificOutput.additionalContext).toContain('--opencode-model deepseek/model-example')
     await fs.ensureDir(join(root, 'skills', 'my-own-skill'))
     await fs.writeFile(join(root, 'skills', 'my-own-skill', 'SKILL.md'), 'personal')
     const removed = await uninstallWorkflows(root)
