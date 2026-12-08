@@ -299,7 +299,7 @@
 
 另有 `"{{HOOK_CONFIG_JSON}}"`（只出现在 hook 脚本里，替换为 hook 配置快照）。
 
-**MCP 条件块**（v3.8.0）：模板里点名 MCP 工具的段落包在 `<!-- ccg:if-mcp id[|id] -->…[<!-- ccg:else -->…]<!-- ccg:end -->` 里，按已安装的 MCP 清单保留或换成 else 分支；伪 id `search` 跟随 mcpProvider；清单未知时全部保留。标记只能出现在会被注入的目录里，测试检查成对且不泄漏。
+**MCP 条件块**（v3.8.0）：模板里点名 MCP 工具的段落包在 `ccg:if-mcp id[|id]` … 可选 `ccg:else` … `ccg:end` 三个 HTML 注释标记之间（完整写法见 `src/utils/installer-template.ts` 的 `MCP_BLOCK_RE`；本文件不写全，否则会被标记测试当成泄漏），按已安装的 MCP 清单保留或换成 else 分支；伪 id `search` 跟随 mcpProvider；清单未知时全部保留。标记只能出现在会被注入的目录里，测试检查成对且不泄漏。
 
 **MCP provider 注册表**（`installer-template.ts`）：
 
