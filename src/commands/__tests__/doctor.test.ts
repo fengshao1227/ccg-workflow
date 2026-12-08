@@ -15,7 +15,7 @@ let exec: Mock<NonNullable<DoctorDependencies['exec']>>
 const hookFiles = ['task-utils.js', 'workflow-state.js', 'session-start.js', 'subagent-context.js', 'skill-router.js']
 const hookEvents = { UserPromptSubmit: ['workflow-state.js', 'skill-router.js'], SessionStart: ['session-start.js'], PreToolUse: ['subagent-context.js'] }
 function deps(extra: DoctorDependencies = {}): DoctorDependencies {
-  return { home, nodeVersion: 'v22.0.0', platform: 'darwin', exec, ...extra }
+  return { home, nodeVersion: 'v22.22.2', platform: 'darwin', exec, ...extra }
 }
 async function config(frontend = 'claude', backend = 'claude', review = ['claude']) {
   await fs.outputFile(join(home, '.claude', '.ccg', 'config.toml'), stringify({

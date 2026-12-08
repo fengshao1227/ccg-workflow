@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { homedir } from 'node:os'
 import { join } from 'pathe'
 import { parse } from 'smol-toml'
-import { version } from '../../package.json'
+import { engines, version } from '../../package.json'
 import { ccgHookTrustEntries } from './codex-hook-trust'
 import type { SkillManagerOptions } from './skill-manager'
 import { listSkills, SKILL_MANIFEST_FILE } from './skill-manager'
@@ -70,6 +70,34 @@ async function files(path: string): Promise<string[]> {
 }
 function check(id: string, label: string, status: DoctorStatus, detail: string, remediation?: string): DoctorCheck {
   return { id, label, status, detail, remediation: status === 'pass' || status === 'skip' ? null : remediation || 'Run npx ccg-workflow to repair the installation.' }
+}
+type SemVer = [number, number, number]
+function parseSemVer(value: string): SemVer | null {
+  const match = /^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:[-+][\w.-]*)?$/.exec(value.trim())
+  return match ? [Number(match[1]), Number(match[2] ?? 0), Number(match[3] ?? 0)] : null
+}
+function compareSemVer(a: SemVer, b: SemVer): number {
+  return a[0] - b[0] || a[1] - b[1] || a[2] - b[2]
+}
+/** Tiny subset of semver ranges, enough for package.json engines: `^x.y.z`, `>=x.y.z`, `x.y.z`, joined by `||`. */
+export function satisfiesNodeRange(nodeVersion: string, range: string): boolean {
+  const current = parseSemVer(nodeVersion)
+  if (!current) return false
+  return range.split('||').map(part => part.trim()).some((part) => {
+    const caret = part.startsWith('^')
+    const gte = part.startsWith('>=')
+    const base = parseSemVer(part.slice(caret ? 1 : gte ? 2 : 0))
+    if (!base) return false
+    if (caret) return current[0] === base[0] && compareSemVer(current, base) >= 0
+    return gte ? compareSemVer(current, base) >= 0 : compareSemVer(current, base) === 0
+  })
+}
+/** pass inside engines.node; warn on a supported major outside the range; fail below the oldest major. */
+export function nodeVersionCheck(nodeVersion: string, range: string = engines.node): DoctorCheck {
+  const majors = range.split('||').map(part => parseSemVer(part.trim().replace(/^(\^|>=)/, ''))?.[0]).filter((m): m is number => m !== undefined)
+  const current = parseSemVer(nodeVersion)
+  const status: DoctorStatus = satisfiesNodeRange(nodeVersion, range) ? 'pass' : current && majors.length > 0 && current[0] >= Math.min(...majors) ? 'warn' : 'fail'
+  return check('runtime.node', 'Node.js', status, `${nodeVersion} (requires ${range})`, `Install Node.js ${range}.`)
 }
 function executeVersion(file: string, args: string[]): string | null {
   try {
@@ -309,7 +337,7 @@ export async function collectDoctorReport(deps: DoctorDependencies = {}): Promis
   const { names, invalid } = workflowInstalled ? selectedBackends(config) : { names: mode === 'codex' ? ['codex'] : [], invalid: false }
   const pureClaude = names.length === 1 && names[0] === 'claude' && !invalid
   const checks: DoctorCheck[] = [
-    check('runtime.node', 'Node.js', Number.parseInt(nodeVersion.slice(1)) >= 20 ? 'pass' : 'fail', nodeVersion, 'Install Node.js 20 or newer.'),
+    nodeVersionCheck(nodeVersion),
     result,
     check('installation.mode', 'Installation', mode === 'none' ? 'fail' : 'pass', mode === 'none' ? 'No CCG managed installation found' : `CCG ${mode} mode`),
   ]
