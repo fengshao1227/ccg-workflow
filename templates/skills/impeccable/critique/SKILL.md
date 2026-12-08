@@ -7,7 +7,7 @@ user-invocable: false
 
 ## MANDATORY PREPARATION
 
-Invoke /frontend-design — it contains design principles, anti-patterns, and the **Context Gathering Protocol**. Follow the protocol before proceeding — if no design context exists yet, you MUST run /teach-impeccable first. Additionally gather: what the interface is trying to accomplish.
+This is a playbook of the `frontend-design` skill (entry command `/ccg:frontend-design`; `/ccg-frontend-design` in native Skills mode). If that skill is not already loaded, read `../../domains/frontend-design/SKILL.md` first — it contains design principles, anti-patterns, and the **Context Gathering Protocol**. Follow the protocol before proceeding — if no design context exists yet, you MUST first apply the `teach-impeccable` intake playbook (`../teach-impeccable/SKILL.md`). Additionally gather: what the interface is trying to accomplish.
 
 ---
 
@@ -126,12 +126,12 @@ For each issue, tag with **P0–P3 severity** (consult [heuristics-scoring](refe
 - **[P?] What**: Name the problem clearly
 - **Why it matters**: How this hurts users or undermines goals
 - **Fix**: What to do about it (be concrete)
-- **Suggested command**: Which command could address this (from: /audit, /critique, /normalize, /polish, /distill, /clarify, /optimize, /harden, /animate, /colorize, /bolder, /quieter, /delight, /extract, /adapt, /onboard, /typeset, /arrange, /overdrive, /teach-impeccable)
+- **Suggested playbook**: Which frontend-design playbook could address this (from: `audit`, `critique`, `normalize`, `polish`, `distill`, `clarify`, `optimize`, `harden`, `animate`, `colorize`, `bolder`, `quieter`, `delight`, `extract`, `adapt`, `onboard`, `typeset`, `arrange`, `overdrive`, `teach-impeccable`)
 
 ### Persona Red Flags
 > *Consult [personas](reference/personas.md)*
 
-Auto-select 2–3 personas most relevant to this interface type (use the selection table in the reference). If `CLAUDE.md` contains a `## Design Context` section from `teach-impeccable`, also generate 1–2 project-specific personas from the audience/brand info.
+Auto-select 2–3 personas most relevant to this interface type (use the selection table in the reference). If `.impeccable.md` (or `CLAUDE.md`) contains a `## Design Context` section from the `teach-impeccable` intake playbook, also generate 1–2 project-specific personas from the audience/brand info.
 
 For each selected persona, walk through the primary user action and list specific red flags found:
 
@@ -178,24 +178,24 @@ Ask questions along these lines (adapt to the specific findings — do NOT ask g
 
 ### Action Summary
 
-List recommended commands in priority order, based on the user's answers:
+List recommended playbooks in priority order, based on the user's answers:
 
-1. **`/command-name`** — Brief description of what to fix (specific context from critique findings)
-2. **`/command-name`** — Brief description (specific context)
+1. **`playbook-name`** — Brief description of what to fix (specific context from critique findings)
+2. **`playbook-name`** — Brief description (specific context)
 ...
 
 **Rules for recommendations**:
-- Only recommend commands from: /audit, /critique, /normalize, /polish, /distill, /clarify, /optimize, /harden, /animate, /colorize, /bolder, /quieter, /delight, /extract, /adapt, /onboard, /typeset, /arrange, /overdrive, /teach-impeccable
+- Only recommend playbooks from: `audit`, `critique`, `normalize`, `polish`, `distill`, `clarify`, `optimize`, `harden`, `animate`, `colorize`, `bolder`, `quieter`, `delight`, `extract`, `adapt`, `onboard`, `typeset`, `arrange`, `overdrive`, `teach-impeccable` — each lives at `impeccable/<name>/SKILL.md` and is applied through `/ccg:frontend-design`, not a standalone slash command
 - Order by the user's stated priorities first, then by impact
-- Each item's description should carry enough context that the command knows what to focus on
-- Map each Priority Issue to the appropriate command
-- Skip commands that would address zero issues
+- Each item's description should carry enough context that the playbook knows what to focus on
+- Map each Priority Issue to the appropriate playbook
+- Skip playbooks that would address zero issues
 - If the user chose a limited scope, only include items within that scope
-- If the user marked areas as off-limits, exclude commands that would touch those areas
-- End with `/polish` as the final step if any fixes were recommended
+- If the user marked areas as off-limits, exclude playbooks that would touch those areas
+- End with `polish` as the final step if any fixes were recommended
 
 After presenting the summary, tell the user:
 
 > You can ask me to run these one at a time, all at once, or in any order you prefer.
 >
-> Re-run `/critique` after fixes to see your score improve.
+> Ask me to run the `critique` playbook again after fixes to see your score improve.

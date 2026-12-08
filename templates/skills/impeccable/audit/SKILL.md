@@ -7,11 +7,11 @@ user-invocable: false
 
 ## MANDATORY PREPARATION
 
-Invoke /frontend-design — it contains design principles, anti-patterns, and the **Context Gathering Protocol**. Follow the protocol before proceeding — if no design context exists yet, you MUST run /teach-impeccable first.
+This is a playbook of the `frontend-design` skill (entry command `/ccg:frontend-design`; `/ccg-frontend-design` in native Skills mode). If that skill is not already loaded, read `../../domains/frontend-design/SKILL.md` first — it contains design principles, anti-patterns, and the **Context Gathering Protocol**. Follow the protocol before proceeding — if no design context exists yet, you MUST first apply the `teach-impeccable` intake playbook (`../teach-impeccable/SKILL.md`).
 
 ---
 
-Run systematic **technical** quality checks and generate a comprehensive report. Don't fix issues — document them for other commands to address.
+Run systematic **technical** quality checks and generate a comprehensive report. Don't fix issues — document them for the other playbooks to address.
 
 This is a code-level audit, not a design critique. Check what's measurable and verifiable in the implementation.
 
@@ -108,7 +108,7 @@ For each issue, document:
 - **Impact**: How it affects users
 - **WCAG/Standard**: Which standard it violates (if applicable)
 - **Recommendation**: How to fix it
-- **Suggested command**: Which command to use (prefer: /audit, /critique, /normalize, /polish, /distill, /clarify, /optimize, /harden, /animate, /colorize, /bolder, /quieter, /delight, /extract, /adapt, /onboard, /typeset, /arrange, /overdrive, /teach-impeccable)
+- **Suggested playbook**: Which frontend-design playbook to apply (prefer: `audit`, `critique`, `normalize`, `polish`, `distill`, `clarify`, `optimize`, `harden`, `animate`, `colorize`, `bolder`, `quieter`, `delight`, `extract`, `adapt`, `onboard`, `typeset`, `arrange`, `overdrive`, `teach-impeccable`)
 
 ### Patterns & Systemic Issues
 
@@ -122,18 +122,18 @@ Note what's working well — good practices to maintain and replicate.
 
 ## Recommended Actions
 
-List recommended commands in priority order (P0 first, then P1, then P2):
+List recommended playbooks in priority order (P0 first, then P1, then P2):
 
-1. **[P?] `/command-name`** — Brief description (specific context from audit findings)
-2. **[P?] `/command-name`** — Brief description (specific context)
+1. **[P?] `playbook-name`** — Brief description (specific context from audit findings)
+2. **[P?] `playbook-name`** — Brief description (specific context)
 
-**Rules**: Only recommend commands from: /audit, /critique, /normalize, /polish, /distill, /clarify, /optimize, /harden, /animate, /colorize, /bolder, /quieter, /delight, /extract, /adapt, /onboard, /typeset, /arrange, /overdrive, /teach-impeccable. Map findings to the most appropriate command. End with `/polish` as the final step if any fixes were recommended.
+**Rules**: Only recommend playbooks from: `audit`, `critique`, `normalize`, `polish`, `distill`, `clarify`, `optimize`, `harden`, `animate`, `colorize`, `bolder`, `quieter`, `delight`, `extract`, `adapt`, `onboard`, `typeset`, `arrange`, `overdrive`, `teach-impeccable` — each lives at `impeccable/<name>/SKILL.md` and is applied through `/ccg:frontend-design`, not a standalone slash command. Map findings to the most appropriate playbook. End with `polish` as the final step if any fixes were recommended.
 
 After presenting the summary, tell the user:
 
 > You can ask me to run these one at a time, all at once, or in any order you prefer.
 >
-> Re-run `/audit` after fixes to see your score improve.
+> Ask me to run the `audit` playbook again after fixes to see your score improve.
 
 **IMPORTANT**: Be thorough but actionable. Too many P3 issues creates noise. Focus on what actually matters.
 
