@@ -11,7 +11,7 @@
 [![CI](https://github.com/fengshao1227/ccg-workflow/actions/workflows/ci.yml/badge.svg)](https://github.com/fengshao1227/ccg-workflow/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/fengshao1227/ccg-workflow/graph/badge.svg)](https://codecov.io/gh/fengshao1227/ccg-workflow)
 [![Claude Code](https://img.shields.io/badge/Claude%20Code-Compatible-green.svg)](https://claude.ai/code)
-[![Node](https://img.shields.io/badge/Node.js-%3E%3D20-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
+[![Node](https://img.shields.io/badge/Node.js-%3E%3D22.22-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![Follow on X](https://img.shields.io/badge/X-@CCG__Workflow-black?logo=x&logoColor=white)](https://x.com/CCG_Workflow)
 ![star](https://atomgit.com/fengshao1227/ccg-workflow/star/badge.svg)
 [![Docs](https://img.shields.io/badge/文档站-ccg.fengshao1227.com-blue?style=for-the-badge&logo=readthedocs&logoColor=white)](https://ccg.fengshao1227.com/)
@@ -139,7 +139,7 @@ CCG 引擎:
   2. 分类：功能 / L 复杂度 / 后端 / 高风险
   3. 选择策略：full-collaborate（全协作）
   4. 创建 .ccg/tasks/add-jwt-auth/task.json
-  5. 启动双模型并行分析（Codex + Gemini）
+  5. 启动双模型并行分析（Codex + Antigravity）
   6. 生成计划 → 硬停等你审批
   7. 派生 Agent Teams Builder 并行实施
   8. 运行质量关卡 + 双模型交叉审查
@@ -187,6 +187,8 @@ CCG 引擎:
 
 上下文在压缩后自动恢复。子 agent 出生即带 spec。零状态丢失。
 
+第五个脚本 `session-guards.js` 只在你开启下方「会话护栏」时才起作用。
+
 ### 任务系统 — 持久化生命周期
 
 中等及以上复杂度的任务获得持久化目录：
@@ -211,11 +213,13 @@ CCG 引擎:
 | `/ccg:verify-module` | 模块结构检查 |
 | `/ccg:gen-docs` | 自动生成 README + DESIGN |
 
-### 100+ 域知识秘典
+### 域知识秘典
 
-当你的消息提到安全、缓存、RAG、Kubernetes 等关键词时，对应的知识文件自动注入。10 大领域，61 个文件：
+当你的消息提到缓存、RAG、Kubernetes 等关键词时，对应的知识文件自动注入。npm 包内含 10 大领域、51 个文件：
 
-`安全` · `架构` · `DevOps` · `AI/MLOps` · `开发语言` · `前端设计` · `基础设施` · `移动端` · `数据工程` · `编排`
+`架构` · `DevOps` · `AI/MLOps` · `开发语言` · `前端设计` · `基础设施` · `移动端` · `数据工程` · `编排` · `SEO`
+
+安全类笔记（`domains/security/`）只在 GitHub 仓库里，不随 npm 发布。
 
 ### 独立技能 — 实战建站工作流（v3.5.1 新增）
 
@@ -231,7 +235,7 @@ CCG 引擎:
 
 ## 命令
 
-### 核心命令（v3.0 默认安装 13 个）
+### 核心命令（v3.0 默认安装 12 个）
 
 | 命令 | 说明 |
 |------|------|
@@ -269,9 +273,9 @@ npx ccg-workflow
 npx ccg-workflow init --skip-prompt
 ```
 
-需要 **Node.js 20+** 和 **Claude Code CLI**。Codex CLI、Grok CLI、Kimi Code CLI 和 Antigravity 为可选（启用多模型功能）。
+需要 **Node.js 22.22.2+**（或 24.15+ / 26+）和 **Claude Code CLI**。Codex CLI、Grok CLI、Kimi Code CLI 和 Antigravity 为可选（启用多模型功能）。
 
-**方式 B：原生插件（仅技能，零依赖，v3.5.1+）**
+**方式 B：原生插件（仅技能，零依赖）**
 
 只想要 CCG 的技能（建站三件套、质量关卡、frontend-design、域知识），不需要多模型编排时：
 
@@ -282,11 +286,17 @@ claude plugin install ccg@ccg
 
 技能以 `/ccg:<skill>` 形式调用。无需 npx、无需 binary。多模型命令因含模板占位符不随插件分发，需方式 A。
 
+> v3.8.0 之前插件只暴露一个技能（`ccg:ccg-skills`），而不是全部 47 个。之前装过的，先运行 `claude plugin marketplace update ccg`，再运行 `claude plugin update ccg@ccg`。
+
 ## CLI 命令大全
 
 ```bash
-npx ccg-workflow                          # 交互式菜单
+npx ccg-workflow                          # 交互式菜单（也可 ccg menu）
 npx ccg-workflow init                     # 4 步安装向导
+npx ccg-workflow update                   # 更新模板、hooks 和 binary（交互式）
+npx ccg-workflow backup list              # CCG 改配置前自动拍的快照
+npx ccg-workflow backup restore latest    # 恢复一份（恢复前先给当前状态拍快照）
+npx ccg-workflow backup prune --keep 10   # 只保留最新 N 份
 npx ccg-workflow doctor                   # 环境健康检查
 npx ccg-workflow doctor --json            # 机器可读的诊断报告
 npx ccg-workflow skills list              # 查看目录与原生选择
@@ -306,17 +316,31 @@ npx ccg-workflow diagnose-mcp             # 诊断 MCP 问题
 ```
 ~/.claude/
 ├── commands/ccg/          # 斜杠命令
-├── hooks/ccg/             # Hook 脚本（5 个文件）
+├── hooks/ccg/             # Hook 脚本（6 个文件）
 ├── skills/ccg/            # 兼容模式的全量技能
 ├── skills/ccg-<slug>      # 已选择的原生技能入口
 ├── .ccg-skills/           # 原生选择清单与资源缓存
 ├── rules/                 # 自动触发规则
 ├── .ccg/
-│   ├── config.toml        # 模型路由、MCP、性能配置
+│   ├── config.toml        # 模型路由、各后端模型与推理强度、MCP、性能配置
+│   ├── backups/           # 配置快照（ccg backup；卸载时保留）
 │   ├── engine/            # 10 个策略文件 + 模型路由器
-│   └── prompts/           # 专家提示词（codex/gemini/claude）
+│   └── prompts/           # 7 个后端的专家提示词（codex/claude/antigravity/gemini/grok/kimi/opencode）
 └── bin/codeagent-wrapper  # 多模型桥接（Go 二进制）
 ```
+
+### 模型与推理强度
+
+`init` 和菜单的模型路由会对每个选中的后端询问模型（列表里的 id、CLI 默认或自定义）、推理强度，以及可选的、更高的审查强度。按后端保存：
+
+```toml
+[routing.models.codex]
+model = "gpt-6.2-sol"   # 留空 = 用 CLI 自己的默认
+effort = "medium"       # 不写 = CLI 默认
+reviewEffort = "high"   # 审查调用用它代替 effort
+```
+
+模板把它们作为 `--model`、`--effort`、`--review-effort` 传给 `codeagent-wrapper`。每个参数都可以加 `<后端>=` 前缀，例如 `--model codex=gpt-6.2-sol --effort antigravity=high`。Gemini 和 Kimi 没有推理强度参数，effort 对它们无效；不认识的强度级别记日志后丢弃。旧的 `--gemini-model` / `--grok-model` / `--kimi-model` / `--opencode-model` 参数和 `geminiModel` / `grokModel` 等旧配置项照常可用。Grok 默认改为 `grok-4.7`，已保存的 `grok-composer-2.5-fast` 会自动换成 `grok-4.7-build-fast`。
 
 ### 环境变量
 
@@ -328,14 +352,28 @@ npx ccg-workflow diagnose-mcp             # 诊断 MCP 问题
 | `CODEAGENT_POST_MESSAGE_DELAY` | `5` | 完成后延迟（秒） |
 | `CODEAGENT_BROWSER` | `default` | 设为 `builtin` 时不自动打开系统浏览器 |
 | `CODEAGENT_AGY_SETTINGS` | - | 作为 `--settings` 传给 agy 的配置文件（需 agy 支持该参数） |
+| `CODEAGENT_AGY_REQUIRE_APPROVAL` | 未设置 | 设为 `1` 时不再给 agy 传 `--dangerously-skip-permissions`（v3.8.0 起默认传：无头运行的 agy 会拒绝所有需要确认的操作） |
+| `CODEAGENT_MODEL` / `CODEAGENT_EFFORT` | 未设置 | 没有任何参数时兜底的模型 / 推理强度（优先级最低） |
 | `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS` | 未设置 | 设为 `1` 启用 Agent Teams 并行 |
+
+### 会话护栏（可选）
+
+默认关闭。设 `CCG_GUARDS=all`，或用逗号列出要开的护栏：
+
+| 护栏 | 提示的情况 |
+|------|-----------|
+| `long-command` | Bash 命令超过 `CCG_GUARD_MAX_COMMAND`（8000）字符。只在 Windows 上检查（Git Bash 会静默截断长命令），`CCG_GUARD_FORCE_LONG=1` 对所有系统生效 |
+| `wrapper-concurrency` | 已有 `CCG_GUARD_MAX_WRAPPERS`（4）个 `codeagent-wrapper` 在跑时又发起新调用 |
+| `repeat-failure` | 同一条命令以同样的错误失败 `CCG_GUARD_MAX_REPEAT`（3）次后的下一次相同尝试 |
+
+`CCG_GUARD_MODE=warn`（默认）只在 Claude 的上下文里加提示，`block` 直接拒绝这次调用。`CCG_GUARD_STATE_DIR` 可改状态文件目录。`repeat-failure` 依赖 `PostToolUseFailure` hook，CCG 只在检测到 Claude Code 2.1.101 及以上时注册它。护栏自身出错时一律放行。
 
 ## 更新 / 卸载
 
 ```bash
-npx ccg-workflow@latest     # 更新到最新版
-npx ccg-workflow doctor     # 更新后健康检查
-npx ccg-workflow uninstall  # 彻底卸载
+npx ccg-workflow@latest update   # 更新到最新版
+npx ccg-workflow doctor          # 更新后健康检查
+npx ccg-workflow uninstall       # 彻底卸载（保留 ~/.claude/.ccg/backups）
 ```
 
 ## 致谢
@@ -381,4 +419,4 @@ MIT
 
 ---
 
-v3.7.7 | [Issues](https://github.com/fengshao1227/ccg-workflow/issues) | [Contributing](./CONTRIBUTING.md)
+v3.8.0 | [Issues](https://github.com/fengshao1227/ccg-workflow/issues) | [Contributing](./CONTRIBUTING.md)
