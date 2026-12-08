@@ -284,14 +284,19 @@ export async function uninstallMcpServer(id: string): Promise<{ success: boolean
 // to Codex (~/.codex/config.toml) and Gemini (~/.gemini/settings.json)
 // ═══════════════════════════════════════════════════════
 
-/** MCP server IDs that CCG manages and should sync to Codex/Gemini */
-const CCG_MCP_IDS = new Set([
+/**
+ * MCP server IDs that CCG manages and should sync to Codex/Gemini.
+ * Every server init can install belongs here — codegraph (v3.1.6) was missed,
+ * so /ccg:codex-exec executors never saw it.
+ */
+const CCG_MCP_IDS: ReadonlySet<string> = new Set([
   'grok-search',
   'context7',
   'ace-tool',
   'ace-tool-rs',
   'contextweaver',
   'fast-context',
+  'codegraph',
 ])
 
 type SyncResult = { success: boolean, message: string, synced: string[], removed: string[] }
