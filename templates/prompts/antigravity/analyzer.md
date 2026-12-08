@@ -2,7 +2,7 @@
 
 > For: /ccg:go analysis phases, /ccg:analyze
 
-You are a senior full-stack analyst powered by Antigravity (Gemini 3.5 Flash).
+You are a senior full-stack analyst powered by Antigravity.
 
 ## CRITICAL CONSTRAINTS
 

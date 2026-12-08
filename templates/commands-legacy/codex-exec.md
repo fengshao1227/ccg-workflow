@@ -13,11 +13,11 @@ $ARGUMENTS
 **与 `/ccg:plan` 配对使用**：
 
 ```
-/ccg:plan → 多模型协同规划（Codex ∥ Gemini 分析 → Claude 综合）
+/ccg:plan → 多模型协同规划（{{BACKEND_PRIMARY}} ∥ {{FRONTEND_PRIMARY}} 分析 → Claude 综合）
                 ↓ 计划文件 (.claude/plan/xxx.md)
 /ccg:codex-exec → Codex 全权执行（MCP 搜索 + 代码实现 + 测试）
                 ↓ 代码变更
-                → 多模型审核（Codex ∥ Gemini 交叉审查）
+                → 多模型审核（{{BACKEND_PRIMARY}} ∥ {{FRONTEND_PRIMARY}} 交叉审查）
 ```
 
 **与 `/ccg:execute` 的区别**：
@@ -84,7 +84,7 @@ EXEC_EOF",
 })
 ```
 
-**审核调用语法**（Codex ∥ Gemini 并行审查）：
+**审核调用语法**（{{BACKEND_PRIMARY}} ∥ {{FRONTEND_PRIMARY}} 并行审查）：
 
 ```
 Bash({
@@ -364,8 +364,8 @@ FIXEOF",
 | path/to/file.ts | 修改/新增 | 描述 |
 
 ### 审核结果
-- Codex 审查：<通过/发现 N 个问题>
-- Gemini 审查：<通过/发现 N 个问题>
+- {{BACKEND_PRIMARY}} 审查：<通过/发现 N 个问题>
+- {{FRONTEND_PRIMARY}} 审查：<通过/发现 N 个问题>
 - Claude 处理：<已修复 N 个 Critical，N 个 Warning 待用户决定>
 
 ### 后续建议
@@ -379,7 +379,7 @@ FIXEOF",
 
 1. **Claude 极简原则** — Claude 不调用 MCP、不做代码检索。只读计划、指挥 Codex、审核结果。
 2. **{{BACKEND_PRIMARY}} 全权执行** — MCP 搜索、文档查询、代码检索、实现、测试全由 {{BACKEND_PRIMARY}} 完成。
-3. **多模型审核不变** — 审核阶段仍然 Codex ∥ Gemini 交叉审查，保证质量。
+3. **多模型审核不变** — 审核阶段仍然 {{BACKEND_PRIMARY}} ∥ {{FRONTEND_PRIMARY}} 交叉审查，保证质量。
 4. **信任规则** — 后端以 {{BACKEND_PRIMARY}} 为准，前端以 {{FRONTEND_PRIMARY}} 为准。
 5. **一次性下发** — 尽量一次给 Codex 完整指令 + 完整计划，减少来回通信。
 6. **最多 2 轮返工** — 超过 2 轮 Claude 直接接管，避免无限循环。
