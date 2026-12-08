@@ -1036,9 +1036,7 @@ const en: typeof zhCN = {
 
 export async function initI18n(lang: SupportedLang = 'zh-CN'): Promise<void> {
   if (!i18n.isInitialized) {
-    // Newer compatible i18next releases must not add banners to CLI JSON output.
-    const options: InitOptions & { showSupportNotice?: boolean } = {
-      showSupportNotice: false,
+    const options: InitOptions = {
       lng: lang,
       fallbackLng: 'en',
       resources: {
