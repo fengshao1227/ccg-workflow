@@ -997,7 +997,7 @@ async function installEngineFiles(ctx: InstallContext): Promise<void> {
 // CCG 3.0 Hook installation
 // ═══════════════════════════════════════════════════════
 
-const HOOK_FILES = ['task-utils.js', 'workflow-state.js', 'session-start.js', 'subagent-context.js', 'skill-router.js']
+const HOOK_FILES = ['task-utils.js', 'workflow-state.js', 'session-start.js', 'subagent-context.js', 'skill-router.js', 'session-guards.js']
 
 /**
  * Install CCG hook scripts to ~/.claude/hooks/ccg/
@@ -1080,6 +1080,12 @@ async function registerHooksInSettings(ctx: InstallContext): Promise<void> {
       PreToolUse: {
         matcher: 'Bash|Agent',
         hooks: [{ type: 'command', command: `node ${join(hooksDir, 'subagent-context.js')}`, timeout: 15 }],
+      },
+      // Opt-in session guards (templates/hooks/session-guards.js): records a
+      // failed Bash command only when CCG_GUARDS is set, else exits at once.
+      PostToolUseFailure: {
+        matcher: 'Bash',
+        hooks: [{ type: 'command', command: `node ${join(hooksDir, 'session-guards.js')}`, timeout: 5 }],
       },
     }
 

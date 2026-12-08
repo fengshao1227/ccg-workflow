@@ -38,11 +38,12 @@ export interface DoctorDependencies {
   skillPaths?: Partial<Record<'claude' | 'codex', SkillManagerOptions>>
 }
 type RecordValue = Record<string, unknown>
-const HOOK_FILES = ['task-utils.js', 'workflow-state.js', 'session-start.js', 'subagent-context.js', 'skill-router.js']
+const HOOK_FILES = ['task-utils.js', 'workflow-state.js', 'session-start.js', 'subagent-context.js', 'skill-router.js', 'session-guards.js']
 const HOOK_EVENTS: Record<string, string[]> = {
   UserPromptSubmit: ['workflow-state.js', 'skill-router.js'],
   SessionStart: ['session-start.js'],
   PreToolUse: ['subagent-context.js'],
+  PostToolUseFailure: ['session-guards.js'],
 }
 const HOOK_HANDLER_COUNT = Object.values(HOOK_EVENTS).flat().length
 /** Claude Code hook timeouts are seconds; CCG < 3.8 wrote milliseconds (10000 = ~2.8 h). */

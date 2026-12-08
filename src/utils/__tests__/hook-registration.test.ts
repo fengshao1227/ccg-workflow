@@ -40,15 +40,17 @@ describe.skipIf(process.platform === 'win32')('CCG hook registration in settings
   }
   afterAll(async () => { for (const d of [...dirs, sandbox]) await fs.remove(d) })
 
-  it('registers every handler with a timeout in seconds', { timeout: 60_000 }, async () => {
+  it('registers every handler with a timeout in seconds, including the session guard', { timeout: 60_000 }, async () => {
     const dir = await fresh()
     expect((await install(dir)).errors).toEqual([])
     const hooks = await settingsOf(dir)
-    expect(Object.keys(hooks).sort()).toEqual(['PreToolUse', 'SessionStart', 'UserPromptSubmit'])
+    expect(Object.keys(hooks).sort()).toEqual(['PostToolUseFailure', 'PreToolUse', 'SessionStart', 'UserPromptSubmit'])
     for (const handler of Object.values(hooks).flatMap(groups => groups.flatMap(g => g.hooks))) {
       expect(handler.timeout).toBeGreaterThan(0)
       expect(handler.timeout).toBeLessThanOrEqual(60)
     }
+    expect(hooks.PostToolUseFailure).toEqual([{ matcher: 'Bash', hooks: [{ type: 'command', command: `node ${join(dir, 'hooks', 'ccg', 'session-guards.js')}`, timeout: 5 }] }])
+    expect(await fs.pathExists(join(dir, 'hooks', 'ccg', 'session-guards.js'))).toBe(true)
   })
 
   it('rewrites millisecond timeouts from older releases and drops duplicate CCG entries', { timeout: 60_000 }, async () => {
@@ -75,5 +77,16 @@ describe.skipIf(process.platform === 'win32')('CCG hook registration in settings
     expect(hooks.PreToolUse[0]).toEqual(user)
     expect(hooks.PreToolUse[1].hooks[0].timeout).toBe(15)
     expect(JSON.stringify(hooks)).not.toMatch(/"timeout":\s*(10000|5000|15000)/)
+  })
+
+  it('uninstall removes every CCG event entry, including PostToolUseFailure, and keeps user hooks', { timeout: 60_000 }, async () => {
+    const dir = await fresh()
+    await install(dir)
+    const settings = await fs.readJson(join(dir, 'settings.json'))
+    const user = { matcher: 'Bash', hooks: [{ type: 'command', command: 'echo mine' }] }
+    settings.hooks.PostToolUseFailure.push(user)
+    await fs.writeJson(join(dir, 'settings.json'), settings)
+    expect((await uninstallWorkflows(dir)).removedHooks).toBe(true)
+    expect((await fs.readJson(join(dir, 'settings.json'))).hooks).toEqual({ PostToolUseFailure: [user] })
   })
 })
