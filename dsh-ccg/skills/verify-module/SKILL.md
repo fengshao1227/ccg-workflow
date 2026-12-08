@@ -118,10 +118,10 @@ module/
 
 ## 快速修复
 
-如果缺少文档，可使用文档生成器：
+如果缺少文档，可使用 gen-docs 技能生成骨架：
 
 ```bash
-/gen-docs <模块路径>
+/ccg:gen-docs <模块路径>     # 原生 Skills 模式：/ccg-gen-docs <模块路径>
 ```
 
 ---
