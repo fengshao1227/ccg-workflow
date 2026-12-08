@@ -25,6 +25,8 @@
 - 🔒 下载的 wrapper 会对照 GitHub Release 上的 SHA256SUMS 校验；拿不到清单时（过渡期）只警告。
 - 🐛 模板内容：#175 impeccable 链接、playbook 不再让用户跑不存在的命令、spec-impl 笔误、SessionStart 建议 `/ccg:spec-review`；补 `codex/frontend`、`claude/frontend`、`gemini/builder`、`claude/builder`；`template-references.test.ts` 检查链接、斜杠命令和 ROLE_FILE 路径。
 - 🔄 模型选项：grok 默认 `grok-4.7`；删 `gemini-2.5-flash` / `grok-composer-2.5-fast`；加 `gemini-4-carbon` / `gemini-4-neon`（gemini-cli 未针对 Gemini 4 调校）、`gemini-3.8-flash`、codex `gpt-6.2-sol` / `gpt-6.2-astra`。赞助商不变。
+- 📌 **发版复盘**：推 tag 那次 publish 挂在 Test。GitHub 的 ubuntu runner 自带 pwsh，测试会真的启动 PowerShell，冷启动超过 vitest 默认的 5 秒；Mac 上没有 pwsh，本地测不出来。那次什么都没发出去。修复（`982b45e`）后用 `gh workflow run publish.yml --ref main` 重发成功；tag `v3.8.0` 仍指向 `5873a49`，没有强推。⚠ **会启动真实外部程序的测试要显式写 timeout。**
+- 📌 **#174 已合并（`f3d99da`）**：build-binaries 只在 main 的 push 上触发，推 tag 不再重建 `preset`；`preset` 已带 `SHA256SUMS`，新装会真正校验。main 必检项现在是 `test (22)` / `test (24)` / `go-build`。网页上改必检项要手机 2FA，用 `gh api -X PATCH repos/<repo>/branches/main/protection/required_status_checks` 不需要。`package-files.test.ts` 保证运行期用到的模板都在 npm `files` 里：gemini prompts 以前是逐个列出的，新加的 `builder.md` 险些没进包。
 
 ### 2026-12-08 (v3.7.7)
 - ✨ **ModelGo 赞助商**（置顶，PackyCode / APIMart 保留）：`src/utils/sponsors.ts` 第一项，`ANTHROPIC_BASE_URL=https://api.modelgo.ai`（**不带** `/v1`），Codex `base_url=https://api.modelgo.ai/v1`，`env_key=MODELGO_API_KEY`。README 横幅中英各一张（`assets/sponsors/modelgo-en.png` / `modelgo-zh.png`，2560×640）；README 链接带 `utm_content=readme`，安装器跳转带 `utm_content=install`。地址取自官网示例，假 key 探测三个端点均 401，真 key 未验证。
