@@ -104,7 +104,7 @@ Root: ${root}
 
   // Available commands hint
   sections.push(`<commands>
-Key commands: /ccg:go (smart entry), /ccg:commit, /ccg:review
+Key commands: /ccg:go (smart entry), /ccg:commit, /ccg:spec-review
 All /ccg:* commands available. Use /ccg:go for intelligent routing.
 </commands>`);
 
