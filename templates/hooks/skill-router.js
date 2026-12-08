@@ -78,6 +78,9 @@ try {
     const wrapperPath = path.join(installDir, 'bin', process.platform === 'win32' ? 'codeagent-wrapper.exe' : 'codeagent-wrapper');
     const quote = value => "'" + String(value).replace(/'/g, "'\\''") + "'";
     const modelFlags = backend => {
+      // Prefer the installer's ready-made flags (model + effort), validated at
+      // install time against a strict charset, so ad-hoc calls match templates.
+      if (routing.wrapperFlags && routing.wrapperFlags[backend]) return ' ' + routing.wrapperFlags[backend];
       const flag = { gemini: '--gemini-model', grok: '--grok-model', kimi: '--kimi-model', opencode: '--opencode-model' }[backend];
       return flag && routing.models[backend] ? ' ' + flag + ' ' + quote(routing.models[backend]) : '';
     };

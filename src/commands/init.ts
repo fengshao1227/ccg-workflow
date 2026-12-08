@@ -1046,6 +1046,12 @@ export async function init(options: InitOptions = {}): Promise<void> {
       routing,
       liteMode,
       mcpProvider,
+      // MCP servers this run installs below, after the templates are written.
+      plannedMcpServers: [
+        ...(options.skipMcp ? [] : ['context7']),
+        ...(wantGrokSearch && (tavilyKey || firecrawlKey || grokApiUrl || grokApiKey) ? ['grok-search'] : []),
+        ...(wantCodeGraph ? ['codegraph'] : []),
+      ],
       skipImpeccable,
       skillsProfile,
       skillsMode: selectedSkillsMode,
