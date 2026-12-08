@@ -7,6 +7,68 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [3.8.0] - 2026-12-08
+
+> **升级须知**
+> 1. Node.js 最低 **22.22.2**（`^22.22.2 || ^24.15.0 || >=26`），Node 20 不再支持。
+> 2. 更新后跑一次 `npx ccg-workflow@latest update`（或重新 `init`）：换上 wrapper `5.17.0`，并把旧版写成毫秒的 hook `timeout` 改成秒。
+> 3. 原生插件用户先 `claude plugin marketplace update ccg`，再 `claude plugin update ccg@ccg`，才能拿到全部 47 个技能。
+> 4. Antigravity 后端现在默认带 `--dangerously-skip-permissions`。想保留审批，设 `CODEAGENT_AGY_REQUIRE_APPROVAL=1`。
+
+### ⚠ 破坏性变更
+
+- **Node.js ≥ 22.22.2** — `engines` 改为 `^22.22.2 || ^24.15.0 || >=26`（inquirer 15 的下限）。CI 在 Node 22 和 24 上跑测试。`ccg doctor` 按同一范围检查：范围内通过，大版本受支持但低于下限时警告，更老的大版本判失败。
+- **Antigravity 默认跳过权限确认**（#172）— wrapper 调 `agy` 时默认加 `--dangerously-skip-permissions`。agy 1.5.7 起无头运行本来就是 Auto 模式，`-p` 运行中凡是需要确认的操作（例如沙箱外的操作）都会被直接拒绝，改用 `--mode auto` 不会有区别。agy 自带的命令黑名单和显式 deny 规则在这个参数下照样生效。设 `CODEAGENT_AGY_REQUIRE_APPROVAL=1` 恢复旧行为。
+- **移除 eslint** — 删除 `eslint`、`@antfu/eslint-config` 和 `lint` / `lint:fix` 脚本。
+
+### ✨ 新功能
+
+- **`ccg backup list|restore|prune` 和菜单 B** — 快照 CCG 会改动的用户配置：`settings.json`、`~/.claude.json`、CCG 规则和 `config.toml`、Codex 的 `config.toml` / `hooks.json` / `AGENTS.md`、Gemini 的 `settings.json` / `GEMINI.md`、shell rc、contextweaver `.env`、DSH profile 的 `package.json`。存放在 `~/.claude/.ccg/backups/`（目录 0700、文件 0600），默认保留最新 20 份（`prune --keep N` 可调）。`restore <id|latest>` 只列出路径、大小和 sha，不显示内容；没有 TTY 时必须加 `--yes`；恢复前会先给当前状态拍一份快照。`ccg uninstall` 不删备份目录。
+- **改配置前自动快照** — `init` 写入前、`update`、`ccg uninstall`、`codex-mode install/uninstall`、`dsh install/uninstall`，以及菜单里所有会写配置的操作。快照失败只警告，不中断操作。
+- **`ccg update` 可以用了** — `update.ts` 一直在，文档也写了，但命令从没注册。它是交互式命令，没有 TTY 时直接拒绝，不会卡住。
+- **按后端配置模型和推理强度** — `config.toml` 新增 `[routing.models.<backend>]`，字段 `model` / `effort` / `reviewEffort`（`model` 留空表示用 CLI 自己的默认）。`init` 和菜单的模型路由会对每个选中的后端询问模型、effort 和可选的、更高的审查 effort；纯 Claude Code 模式不问。菜单现在也覆盖 kimi（以前会静默沿用旧值）。旧的 `geminiModel` / `grokModel` / `kimiModel` / `opencodeModel` 在没有 `routing.models` 条目时照常读取，老配置不用改。
+- **wrapper `--model` / `--effort` / `--review-effort`**（`5.17.0`）— 可以加 `<后端>=` 前缀，只在该后端运行时生效（如 `--model codex=gpt-6.2-sol`），可重复。映射：codex `-m` / `-c model_reasoning_effort=`，claude 和 agy `--model` / `--effort`，grok `-m` / `--reasoning-effort`，opencode `-m` / `--variant`，gemini 和 kimi 只有 `-m`（effort 记日志后忽略）。effort 按后端校验，不认识的级别记日志后丢弃，不会报错。任务加载 reviewer 角色（`ROLE_FILE: …/reviewer.md`）时用 `--review-effort` 代替 `--effort`。`CODEAGENT_MODEL` / `CODEAGENT_EFFORT` 是最低优先级的兜底。旧的 `--gemini-model` / `--grok-model` / `--kimi-model` / `--opencode-model` 和对应环境变量照常可用。
+- **`{{MODEL_FLAGS}}` 模板占位符** — 取代四个按后端分开的占位符（旧占位符仍然能用），逐行替换：写死后端的行只带该后端的参数，`<a|b>` 行两者都带（加后端前缀），`$MODEL` 和 `--parallel` 行带所有用到的后端。默认配置只渲染 5.17 之前就有的 `--gemini-model` / `--grok-model`，所以旧 wrapper 也能跑新模板。skill-router hook 复用安装器校验过的同一组参数，临时调用和模板带的模型、effort 一致。Codex 模式 `AGENTS.md` 里的 wrapper 调用也带上了。
+- **会话护栏（可选，默认关闭）** — 设 `CCG_GUARDS=all` 或逗号列表 `long-command,wrapper-concurrency,repeat-failure` 开启；`CCG_GUARD_MODE=warn|block`（默认 `warn`，只在上下文里提示）。`long-command`：命令超过 `CCG_GUARD_MAX_COMMAND`（默认 8000）字符时提示，默认只在 Windows 上检查（Git Bash 会静默截断），`CCG_GUARD_FORCE_LONG=1` 对所有系统生效。`wrapper-concurrency`：已有 `CCG_GUARD_MAX_WRAPPERS`（默认 4）个 wrapper 在跑时提示。`repeat-failure`：同一条命令以同样的错误失败 `CCG_GUARD_MAX_REPEAT`（默认 3）次后，下一次相同尝试会被提示。状态目录可用 `CCG_GUARD_STATE_DIR` 指定。所有护栏出错时放行。不设 `CCG_GUARDS` 时 `session-guards.js` 根本不加载，hook 输出与之前逐字节相同。
+- **模板只点名你装了的 MCP 工具** — 模板里点名的工具包在 `<!-- ccg:if-mcp id -->…<!-- ccg:else -->…<!-- ccg:end -->` 里，按 `~/.claude.json` 的用户级 MCP 加上本次安装要装的 server 渲染；无法确定时保留所有提及（3.8 之前的行为）。`ccg config mcp` 增删 server 后只重新渲染受影响的已安装文件。`codex-exec` 执行者载荷里的检索 / context7 / grok-search 改成条件块，没装时退回 rg/grep 和固定版本文档。`ccg-codegraph.md` 规则只在装了 codegraph 时安装；确定没装时，重装会删掉未改过的副本，改过的保留。
+- **补齐角色提示词** — 新增 `codex/frontend`、`claude/frontend`、`gemini/builder`、`claude/builder`。
+- **doctor** — Node 检查跟随 `engines`；hook 脚本和 handler 数量从表里计算，不再写死；CCG hook 的 `timeout` 超过 600 秒时警告；护栏 hook 视为可选项。
+
+### 🐛 修复
+
+- **Hook timeout 单位写错** — Claude Code 的 command hook `timeout` 单位是秒（默认 600）。CCG 以前写 10000 / 5000 / 15000，最长约 4 小时，卡住的 hook 能把一次提问拖很久。现在是 10 / 5 / 15 秒。重装和更新会删掉同一事件下所有 CCG 条目（包括重复的），新条目写回第一条的位置，用户自己的 hook 顺序不变。
+- **原生插件只装上 1 个技能**（v3.5.1 起）— 插件的 `skills` 指向 `templates/skills`，而这个目录自己有 `SKILL.md`，Claude Code 因此把整个目录当成一个技能 `ccg:ccg-skills`。现在插件根改为 `templates/skills`，删除 `.claude-plugin/plugin.json`，由 marketplace 条目直接充当清单并逐个列出技能目录，47 个技能全部可用，通过 `claude plugin validate --strict`（根目录的 `CLAUDE.md` 和 `bin/` 不再在插件里）。
+- **inquirer 15 下菜单崩溃** — inquirer 14 起不再注册 `list` 类型，会抛 `Prompt type "list" is not registered`。29 处提示全部改为 `select`。
+- **`ccg menu` 和未知命令** — cac 7 会拒绝多余参数，`menu` 现在注册为默认命令的别名。未知命令或参数只打印一行错误和 `ccg --help` 提示，不再输出堆栈。
+- **并行模式丢掉模型参数** — 旧的 `--gemini-model` 等参数在 `--parallel` 下会被丢弃，现在生效；任务块里可以写 `model:` / `effort:` 行，优先于命令行参数。`--parallel - <workdir>` 现在被接受（引擎模板一直这样写，以前直接失败）；引擎的 `--parallel` 调用也不再传 `- "$WORKDIR"`。
+- **`--skip-permissions` 从没传到后端** — 以前只出现在启动时打印的 Command 行。现在模型、effort 和 skip-permissions 都随任务传给实际运行的进程。
+- **codegraph 没同步到 Codex / Gemini** — `CCG_MCP_IDS` 漏了它，`codex-exec` 执行者开 `--with-mcp` 也用不上。
+- **旧版 Claude Code 整份忽略 settings.json** — Claude Code 2.1.101 之前遇到不认识的 hook 事件会忽略整个 `settings.json`。护栏用到的 `PostToolUseFailure` 只在检测到 Claude Code ≥ 2.1.101 时注册（`claude --version`，不经 shell）；版本更旧或查不到时跳过，并移除旧的 CCG 条目。
+- **模板内容** — impeccable 的引用改指 `frontend-design`（#175）；playbook 不再让用户运行不存在的命令（如 `/teach-impeccable`），改为引用对应 playbook；`spec-impl` 的 resume 命令和质量关卡调用写错；角色提示词表头只列真实存在的命令；SessionStart 建议 `/ccg:spec-review`，不再建议默认不安装的 `/ccg:review`；质量关卡文档写成真实调用 `/ccg:<name>`（原生 Skills 模式为 `/ccg-<name>`）；`seo-growth` 不再指向没发布的脚本；去掉过时的「Gemini 负责前端」和写死型号的措辞。新增测试检查模板里的链接、斜杠命令和角色提示词路径。
+
+### 🔒 安全
+
+- **hook 里的 git 不再能被当前目录劫持** — SessionStart 和 Codex 模式的 UserPromptSubmit hook 以前以项目为 cwd 运行裸 `git`。Windows 会先在当前目录找程序，克隆下来的仓库里放一个 `git.exe`，每次开会话或提问都会被执行。现在只从 PATH 的绝对路径条目解析 git，按 argv 调用、不经 shell，设 `NoDefaultCurrentDirectoryInExePath=1`、隐藏窗口、带超时。`verify-change` 同样处理。
+- **提交信息注入** — `autoCommitTask` 以前把 `git commit -m "<message>"` 拼成 shell 文本，现在按 argv 传。
+- **完成 #168（PowerShell / cmd / bat 注释）** — 一次扫描只起一个 PowerShell 进程（60 秒超时）；Windows 用系统自带 `powershell.exe` 的绝对路径，其他系统只认 PATH 绝对路径里的 `pwsh`，cwd 为脚本目录，不会执行被扫描项目里的同名程序。解析前把 `using module` / `using assembly` / `Configuration` / `Import-DscResource` 这些在解析阶段就会加载模块的关键字等长改名。失败或超时时退回启发式（支持跨行 `<# #>`、字符串和 here-string）。批处理注释识别 `REM` / `@rem` / `::`。`.ps1` / `.psm1` / `.psd1` 纳入硬编码密钥规则，新增 `.cmd` / `.bat` 扫描（未加引号的 `set NAME=value`，跳过 `%VAR%` / `!VAR!` / `%1` 引用和 `set /p`）。感谢 #168 原作者。
+- **dsh-ccg 的技能副本** 与 `templates/skills/tools` 逐字节同步（`verify-quality` 之前漏同步了 #168），并加了漂移测试。
+- **wrapper 下载校验** — 下载的 wrapper 会对照 GitHub Release 上的 `SHA256SUMS` 校验；拿不到清单时（过渡期）只警告。
+
+### 🔄 变更
+
+- **依赖升级** — TypeScript 6.0.3、inquirer 15、cac 7、i18next 27（i18next-fs-backend 2.7.3）、ora 10、vitest / @vitest/coverage-v8 5.1.2、@types/node 26。i18next 26 起没有 support notice，删掉了对应的废选项。
+- **模型选项** — grok 默认 `grok-4.5` → `grok-4.7`，可选 `grok-4.7` / `grok-4.7-build-fast` / `grok-4.6` / `grok-4.5`。gemini 新增 `gemini-4-carbon`、`gemini-4-neon`（gemini-cli 尚未针对 Gemini 4 调校）和 `gemini-3.8-flash`，默认仍是 `gemini-3.1-pro-preview`。codex 可选 `gpt-6.2-sol` / `gpt-6.2-astra`，claude 可选 `opus` / `sonnet` / `fable`，antigravity 可选 `gemini-4-carbon-high` / `gemini-4-neon-high` / `gemini-4-hydrogen-high` / `claude-opus-5-5-high`；都可以选「CLI 默认」或自定义。
+- **Gemini CLI 说明** — 个人 Google 账号已于 2026-06-18 停用，付费 API Key 和企业账号仍然可用。`frontend` / `team-plan` 的命令描述不再写死 Gemini / Codex。
+- **Binary `5.16.1` → `5.17.0`**。
+- CI 用 `pnpm test --coverage`（vitest 5 下 `vitest run -- --coverage` 不会生成覆盖率报告）。
+- 赞助商与 3.7.7 相同（ModelGo、PackyCode、APIMart）。
+
+### 🗑️ 移除
+
+- `.claude-plugin/plugin.json`（marketplace 条目即插件清单）。
+- 模型选项 `gemini-2.5-flash` 和 `grok-composer-2.5-fast`（后者在读配置时自动改为 `grok-4.7-build-fast`，并提示一行）。
+- eslint 及 `lint` / `lint:fix` 脚本。
+
 ## [3.7.7] - 2026-12-08
 
 ### ✨ 新功能

@@ -64,7 +64,7 @@ src/api.js         /api/ccg/config (card) + /api/ccg/team (the strip) data seams
 src/client.js      browser half: settings card + panel view + team strip (hand-written, no build;
                    borrows dsh-client-ui-primitives when the shell lends it, falls back when not)
 skills/            ccg-workflow playbook + the 5 CCG quality gates + gen-docs
-test/              116 unit tests over the pure functions, the tool definitions, and the slots
+test/              node --test suites (14 files) over the pure functions, the tool definitions, and the slots
 ```
 
 ## Two kinds of memory, deliberately different media

@@ -2,15 +2,29 @@
 
 > [根目录](../CLAUDE.md) > **skills-v2**
 
-**Last Updated**: 2026-12-08 (v3.7.7)
+**Last Updated**: 2026-12-08 (v3.8.0)
 
-> ⚠ 本文档主体仍停留在 v2.1.16 架构描述（v3.0 引擎重构后未全量同步）。下方变更记录保留 v3.x 修复轨迹，完整历史见 [CHANGELOG.md](./CHANGELOG.md)。
+> ⚠ 本文档部分章节（如 Slash Commands 表的模型列）仍是 v2.x 的描述；计数、版本、目录树已在 v3.8.0 按仓库实际校正。下方变更记录保留 v3.x 修复轨迹，完整历史见 [CHANGELOG.md](./CHANGELOG.md)。
 
 ---
 
 ## 变更记录 (Changelog)
 
 > 完整变更历史请查看 [CHANGELOG.md](./CHANGELOG.md)
+
+### 2026-12-08 (v3.8.0)
+- ⚠ **Node ≥ 22.22.2**（`^22.22.2 || ^24.15.0 || >=26`，inquirer 15 的下限），CI 跑 22 / 24；eslint 和 `lint` 脚本已删。依赖：TS 6.0.3、inquirer 15、cac 7、i18next 27、ora 10、vitest 5、@types/node 26。⚠ **inquirer 14+ 没有 `list` 类型**（抛 `Prompt type "list" is not registered`），一律用 `select`，default 传 choice 的 value 不是下标。⚠ cac 7 拒绝多余位置参数：`ccg menu` 靠默认命令的 `.alias('menu')`，未知命令由 `runCli` 捕获 CACError 打一行。⚠ vitest 5 下 `vitest run -- --coverage` 不出报告，用 `pnpm test --coverage`。
+- ✨ **`ccg backup list|restore|prune` + 菜单 B**（`src/utils/backup.ts`、`src/commands/backup.ts`）：init / update / uninstall / codex-mode / dsh / 菜单写配置前调 `snapshotSafe()`，失败只警告。目录 `~/.claude/.ccg/backups/`（0700 / 0600），默认留 20 份，restore 前先拍 pre-restore 快照。⚠ **卸载清 `~/.claude/.ccg/` 时跳过 `backups`**（`installer.ts` 里 `name !== 'backups'`），别改回整目录删。`ccg update` 终于注册，没有 TTY 时拒绝运行。
+- ✨ **各后端模型 + effort**：`[routing.models.<backend>]` 的 `model` / `effort` / `reviewEffort`（`src/utils/backend-models.ts`，选项表在 `model-selection.ts`）；没有条目时照读旧 `geminiModel` 等字段；`grok-composer-2.5-fast` 读配置时映射成 `grok-4.7-build-fast`（`RETIRED_MODELS`）。⚠ **模板统一用 `{{MODEL_FLAGS}}`**，逐行替换：写死后端的行只带该后端，`<a|b>` 行两者都带前缀，`$MODEL` 和 `--parallel` 行带全部用到的后端。旧的四个 `*_MODEL_FLAG` 占位符还认，别再新写。默认配置只渲染 `--gemini-model` / `--grok-model`，这样 5.17 之前的 wrapper 也能跑新模板。skill-router hook 复用安装器校验过的同一组参数（值已校验，不加引号）。
+- ✨ **Wrapper `5.16.1` → `5.17.0`**：`--model` / `--effort` / `--review-effort`，可写 `backend=value`；`CODEAGENT_MODEL` / `CODEAGENT_EFFORT` 兜底。effort 按后端校验（Go 侧 `model_options.go`，TS 侧 `BACKEND_EFFORTS` 要跟着同步），未知值丢弃、不致命。并行模式终于认模型参数，任务块支持 `model:` / `effort:`，`--parallel - <workdir>` 不再报错。TaskSpec 现在带 Model / Effort / SkipPermissions（以前 `--skip-permissions` 只到 Command 行，从没传到进程）。⚠ **agy 默认加 `--dangerously-skip-permissions`**（#172：agy 1.5.7+ 无头运行就是 Auto，`-p` 下要确认的操作一律拒绝），`CODEAGENT_AGY_REQUIRE_APPROVAL=1` 关掉。
+- ✨ **会话护栏（默认关）**：`templates/hooks/session-guards.js`，环境变量 `CCG_GUARDS` / `CCG_GUARD_MODE` / `CCG_GUARD_MAX_COMMAND` / `CCG_GUARD_MAX_WRAPPERS` / `CCG_GUARD_MAX_REPEAT` / `CCG_GUARD_FORCE_LONG` / `CCG_GUARD_STATE_DIR`。不设 `CCG_GUARDS` 时 subagent-context 不 require 它，输出逐字节不变。⚠ **`PostToolUseFailure` 只在 `claude --version` ≥ 2.1.101 时注册**：更老的 Claude Code 遇到不认识的 hook 事件会忽略整份 settings.json；查不到版本也不注册。
+- 🐛 ⚠ **Claude Code hook 的 `timeout` 单位是秒**（默认 600）。之前写 10000 / 5000 / 15000（约 4 小时），现为 10 / 5 / 15。重装会删掉同一事件下所有 CCG 条目（含重复），新条目写回第一条的位置；doctor 对超过 600 的 CCG handler 警告。
+- ✨ **MCP 条件模板**：`<!-- ccg:if-mcp id[|id] -->…<!-- ccg:else -->…<!-- ccg:end -->`，`injectConfigVariables` 按 `mcpServers` 清单解析（伪 id `search` 跟随 mcpProvider；清单未知时全部保留）。`ccg config mcp` 走 `refreshMcpDependentFiles()`，只重渲已安装的文件。`ccg-codegraph.md` 只在装了 codegraph 时写入；codegraph 补进 `CCG_MCP_IDS`，同步到 Codex / Gemini。
+- 🐛 ⚠ **插件根改为 `templates/skills`**，删 `plugin.json`，marketplace 条目即清单。Claude Code 的扫描规则：列出的目录自己有 SKILL.md 就算一个技能，否则只看直接子目录，不递归。v3.5.1 起指向自带 SKILL.md 的 `templates/skills`，所以只装上了 `ccg:ccg-skills` 一个。现在 47 个全部可达，`claude plugin validate --strict` 通过（根 `CLAUDE.md`、`bin/` 都不在插件根里）。⚠ **新增技能目录必须能从 `.claude-plugin/marketplace.json` 的 `skills` 直达**（列它本身，或列它的直接父目录），`plugin-manifest.test.ts` 会拦。
+- 🔒 **hooks 和技能脚本里的 git / PowerShell 用绝对路径、不经 shell**（`task-utils.js`、`ccg-workflow.py`、`tools/lib/shared.js` 的 `resolveExecutable()`，`NoDefaultCurrentDirectoryInExePath=1`），修 Windows 当前目录劫持和 `autoCommitTask` 提交信息注入。#168 收尾：一次扫描一个有界 PowerShell 进程、解析期会加载模块的关键字等长改名、`@rem` / `::`、`.ps1` / `.psm1` / `.psd1` / `.cmd` / `.bat` 密钥扫描。⚠ **`dsh-ccg/skills/<x>` 必须与 `templates/skills/tools/<x>` 逐字节一致**，`skill-tools-hardening.test.ts` 有漂移测试；改技能脚本要两边一起改。
+- 🔒 下载的 wrapper 会对照 GitHub Release 上的 SHA256SUMS 校验；拿不到清单时（过渡期）只警告。
+- 🐛 模板内容：#175 impeccable 链接、playbook 不再让用户跑不存在的命令、spec-impl 笔误、SessionStart 建议 `/ccg:spec-review`；补 `codex/frontend`、`claude/frontend`、`gemini/builder`、`claude/builder`；`template-references.test.ts` 检查链接、斜杠命令和 ROLE_FILE 路径。
+- 🔄 模型选项：grok 默认 `grok-4.7`；删 `gemini-2.5-flash` / `grok-composer-2.5-fast`；加 `gemini-4-carbon` / `gemini-4-neon`（gemini-cli 未针对 Gemini 4 调校）、`gemini-3.8-flash`、codex `gpt-6.2-sol` / `gpt-6.2-astra`。赞助商不变。
 
 ### 2026-12-08 (v3.7.7)
 - ✨ **ModelGo 赞助商**（置顶，PackyCode / APIMart 保留）：`src/utils/sponsors.ts` 第一项，`ANTHROPIC_BASE_URL=https://api.modelgo.ai`（**不带** `/v1`），Codex `base_url=https://api.modelgo.ai/v1`，`env_key=MODELGO_API_KEY`。README 横幅中英各一张（`assets/sponsors/modelgo-en.png` / `modelgo-zh.png`，2560×640）；README 链接带 `utm_content=readme`，安装器跳转带 `utm_content=install`。地址取自官网示例，假 key 探测三个端点均 401，真 key 未验证。
@@ -96,7 +110,7 @@
 - 🔄 **Binary `5.14.0` → `5.15.0`**。
 
 ### 2026-08-27 (v3.5.1)
-- ✨ **原生 Claude Code 插件市场**：新增 `.claude-plugin/marketplace.json` + `plugin.json`。CCG 现可 `claude plugin marketplace add fengshao1227/ccg-workflow` → `claude plugin install ccg@ccg` 原生装入全部技能（`/ccg:<skill>`）。**关键设计**：plugin 的 `skills` 字段指向 `templates/skills`（该字段是「追加到默认扫描」语义），且**刻意不声明 `commands`**——`templates/commands` 带 `{{FRONTEND_PRIMARY}}` 占位符、依赖 npx 安装器注入，进原生 plugin 会暴露未解析的坏命令。仓库根无 `commands/`·`agents/`·`skills/` 目录，故默认扫描为空、零误载。`source: "."`（整个仓库即 plugin 根）已过 `claude plugin validate --strict`。多模型编排仍走 `npx`。
+- ✨ **原生 Claude Code 插件市场**：新增 `.claude-plugin/marketplace.json` + `plugin.json`。CCG 现可 `claude plugin marketplace add fengshao1227/ccg-workflow` → `claude plugin install ccg@ccg` 原生装入全部技能（`/ccg:<skill>`）。**关键设计**：plugin 的 `skills` 字段指向 `templates/skills`（该字段是「追加到默认扫描」语义），且**刻意不声明 `commands`**——`templates/commands` 带 `{{FRONTEND_PRIMARY}}` 占位符、依赖 npx 安装器注入，进原生 plugin 会暴露未解析的坏命令。仓库根无 `commands/`·`agents/`·`skills/` 目录，故默认扫描为空、零误载。`source: "."`（整个仓库即 plugin 根）已过 `claude plugin validate --strict`。多模型编排仍走 `npx`。 ⚠ **v3.8.0 起作废**：插件根改为 `templates/skills`，`plugin.json` 已删，见 v3.8.0 条目。
 - ✨ **三个实战建站独立技能**（脱敏随包发布）：`/ccg:bt-panel`（宝塔/aaPanel API 部署运维，自带 `bt_client.py`+`bt_deploy.py`）、`/ccg:seo-page-builder`（SERP 驱动 SEO 工具页 + `onpage-audit.py`，改编自 yuzeiki 并署名）、`/ccg:adsense-site-auditor`（AdSense 达标审计）。
 - 🔄 **impeccable 20 命令收敛为 1 入口**：`/ccg:polish`/`critique`/`animate` 等 20 个设计微调命令曾占可调用命令 65%，已被 `/ccg:frontend-design` 完整融合。现 impeccable 全部 `user-invocable: false`——**可调用命令 31 → 11**，20 个手法降为 frontend-design 的 playbook（文件保留、知识零丢失），frontend-design 内斜杠引用同步改 playbook 引用消除死链。
 - ✅ **两组防回归测试**：`skills-hygiene.test.ts`（10 例，扫 `templates/skills/` 全量文本拦截密钥/公网 IP/绝对路径泄漏）+ `plugin-manifest.test.ts`（8 例，校验 marketplace/plugin 版本与 `package.json` 同步、impeccable 收敛不回退、frontend-design 无死链）。
@@ -374,14 +388,14 @@
 
 **CCG (Claude + Codex + Gemini)** - 多模型协作系统的核心实现，提供：
 
-1. **多模型协作编排**：可配置路由 Gemini（前端）+ Codex（后端）+ Claude（编排），v2.1.0+ 支持切换
-2. **29 个斜杠命令**：开发工作流 + Git 工具 + 项目管理 + OPSX + Agent Teams + Codex 执行 + Prompt 增强 + Skill Registry 自动生成
-3. **19 个专家提示词**：Claude 6 个 + Codex 6 个 + Gemini 7 个
+1. **多模型协作编排**：可配置路由，默认 Antigravity（前端）+ Codex（后端）+ Claude（编排）；7 个后端 codex / claude / antigravity / gemini / grok / kimi / opencode，各自可配模型和推理强度（v3.8.0+）
+2. **30 个斜杠命令**：12 个核心（`templates/commands/`，默认安装）+ 18 个 legacy（`templates/commands-legacy/`，可选），另有 user-invocable 技能生成的入口
+3. **56 个专家提示词**：7 个后端 × 8 个角色（analyzer / architect / builder / debugger / frontend / optimizer / reviewer / tester）
 4. **7 个子智能体**：planner / ui-ux-designer / init-architect / get-current-datetime / team-architect / team-qa / team-reviewer
 5. **Skill Registry**：SKILL.md frontmatter 驱动，user-invocable 技能自动生成 slash commands
-6. **100+ 技能文件**：6 质量关卡 + 10 域知识秘典（61 文件）+ 20 impeccable 工具 + scrapling + override-refusal
+6. **47 个 SKILL.md**（11 个 user-invocable）：质量关卡 + gen-docs + override-refusal + 域知识（npm 包 10 个领域 / 51 个文件，不含 security）+ 20 个 impeccable playbook + scrapling + 建站三件套
 7. **跨平台 CLI 工具**：一键安装（支持 macOS、Linux、Windows）
-8. **MCP 集成**：fast-context（推荐）/ ace-tool / ContextWeaver + context7（自动安装）+ Codex & Gemini MCP 同步
+8. **MCP 集成**：fast-context（推荐）/ ace-tool / ContextWeaver + context7（自动安装）+ 可选 codegraph / grok-search 等 + Codex & Gemini MCP 同步；模板只点名已安装的 MCP 工具（v3.8.0+）
 9. **Agent Teams 并行实施**：Team 系列 5 个命令（含统一工作流），spawn Builder teammates 并行写代码
 10. **8 种输出风格**：默认 + 专业工程师 + 猫娘 + 老王 + 大小姐 + 邪修 + 冷刃简报 + 铁律军令 + 祭仪长卷
 11. **DeepSeek Harness 形态**（v3.6.2+）：`dsh-ccg/` 随包发布，`ccg dsh install` 装进 harness 配置档 —— 角色路由 + 模型群并排渲染 + 常驻队友，纯 provider API
@@ -394,7 +408,7 @@
 |--------|------|------|
 | TypeScript CLI 源码 | [src/CLAUDE.md](./src/CLAUDE.md) | CLI 主入口、命令实现、安装器、i18n、工具链 |
 | 模板文件 | [templates/CLAUDE.md](./templates/CLAUDE.md) | 斜杠命令、提示词、子智能体、技能、规则模板 |
-| codeagent-wrapper | [codeagent-wrapper/CLAUDE.md](./codeagent-wrapper/CLAUDE.md) | Go 二进制包装器，多模型调用桥接，v5.10.0 |
+| codeagent-wrapper | [codeagent-wrapper/CLAUDE.md](./codeagent-wrapper/CLAUDE.md) | Go 二进制包装器，多模型调用桥接，v5.17.0 |
 | DSH 插件 | [dsh-ccg/CLAUDE.md](./dsh-ccg/CLAUDE.md) | CCG 角色矩阵的 DeepSeek Harness 形态，随主包发布，v0.5.0 |
 
 ---
@@ -420,14 +434,16 @@ npx ccg-workflow menu
   - `menu` - 交互式菜单（`src/commands/menu.ts`）
   - `config` - MCP 配置管理（`src/commands/config-mcp.ts`）
   - `diagnose-mcp` - MCP 诊断（`src/commands/diagnose-mcp.ts`）
+  - `backup` - 配置快照 list / restore / prune（`src/commands/backup.ts`，v3.8.0+）
+  - `doctor` / `status` / `skills` / `codex-mode` / `dsh` / `uninstall` - 见 `src/cli-setup.ts`
 
 ### codeagent-wrapper 入口
 
 - **主入口**：`codeagent-wrapper/main.go`
-- **当前版本**：v5.10.0
+- **当前版本**：v5.17.0
 - **调用语法**：
   ```bash
-  codeagent-wrapper --backend <codex|gemini|claude> - [工作目录] <<'EOF'
+  codeagent-wrapper --backend <codex|claude|antigravity|gemini|grok|kimi|opencode> [--model [<backend>=]<id>] [--effort [<backend>=]<level>] - [工作目录] <<'EOF'
   <任务内容>
   EOF
   ```
@@ -443,11 +459,15 @@ npx ccg-workflow menu
 |------|------|
 | `npx ccg-workflow` | 一键安装/菜单 |
 | `npx ccg-workflow menu` | 交互式菜单 |
-| `npx ccg-workflow update` | 更新到最新版本 |
+| `npx ccg-workflow update` | 更新到最新版本（交互式，v3.8.0 起真正注册）|
+| `npx ccg-workflow backup <list\|restore <id\|latest>\|prune>` | 配置快照（`--json` / `--yes` / `--keep N`）|
+| `npx ccg-workflow doctor [--json]` | 环境健康检查 |
 | `npx ccg-workflow diagnose-mcp` | 诊断 MCP 配置 |
 | `npx ccg-workflow dsh <install\|uninstall\|list>` | 把 CCG 装进 DeepSeek Harness 配置档（`--profile <name>` 指定单个）|
 
-### Slash Commands 接口（29 个）
+### Slash Commands 接口（12 个核心 + 18 个 legacy）
+
+> 核心 12 个：`go`、`init`、`context`、`commit`、`rollback`、`clean-branches`、`worktree`、5 个 `spec-*`。下面「开发工作流」和「Agent Teams」里除 `/ccg:context` 外都是 legacy 命令（`templates/commands-legacy/`，可选安装）。「模型」列是旧描述，实际由 `{{FRONTEND_PRIMARY}}` / `{{BACKEND_PRIMARY}}` 决定（默认 Antigravity / Codex）。
 
 **开发工作流**：
 | 命令 | 用途 | 模型 |
@@ -508,11 +528,12 @@ npx ccg-workflow menu
 | 前端模型 | Antigravity | ✓ (v2.1.0+) | init Step 2/4 / 菜单 6，可选 gemini/codex/grok |
 | 后端模型 | Codex | ✓ (v2.1.0+) | init Step 2/4 / 菜单 6，可选 gemini/antigravity/grok |
 | Gemini 型号 | gemini-3.1-pro-preview | ✓ (v2.1.0+) | 选 gemini 时可配 |
-| Grok 型号 | grok-4.5 | ✓ (v3.2.0+) | 选 grok 时可配，代码任务可选 grok-composer-2.5-fast |
+| Grok 型号 | grok-4.7 | ✓ (v3.2.0+) | 可选 grok-4.7 / grok-4.7-build-fast / grok-4.6 / grok-4.5（v3.8.0 起；grok-composer-2.5-fast 自动迁到 grok-4.7-build-fast）|
+| 各后端模型 / effort | CLI 默认 | ✓ (v3.8.0+) | `[routing.models.<backend>]` 的 model / effort / reviewEffort，init 与菜单逐后端询问 |
 | Kimi 型号 | 空（用 kimi 默认） | ✓ (v3.3.0+) | 选 kimi 时可配 |
 | OpenCode 型号 | 空（用 opencode 默认） | ✓ (v3.4.0+) | 选 opencode 时可配，格式 provider/model |
 | 协作模式 | smart | ✗ | 最佳实践 |
-| 命令数量 | 29 个 | ✗ | 全部安装 |
+| 命令数量 | 12 核心 + 18 legacy | ✓ | legacy 可选安装 |
 
 ---
 
@@ -521,17 +542,23 @@ npx ccg-workflow menu
 ### TypeScript 依赖
 
 **运行时依赖**：
-- `cac@^6.7.14` - CLI 框架
-- `inquirer@^12.9.6` - 交互式提示
-- `ora@^9.0.0` - 加载动画
-- `ansis@^4.1.0` - 终端颜色
-- `fs-extra@^11.3.2` - 文件系统工具
-- `smol-toml@^1.4.2` - TOML 解析
+- `cac@^7.1.1` - CLI 框架
+- `inquirer@^15.0.0` - 交互式提示（没有 `list` 类型，用 `select`）
+- `ora@^10.0.0` - 加载动画
+- `ansis@^4.5.0` - 终端颜色
+- `fs-extra@^11.4.1` - 文件系统工具
+- `smol-toml@^1.9.1` - TOML 解析
+- `i18next@^27.2.11` + `i18next-fs-backend@^2.7.3` - 国际化
+- `pathe@^2.0.3` - 跨平台路径
 
 **开发依赖**：
-- `typescript@^5.9.2`
+- `typescript@~6.0.3`
 - `unbuild@^3.6.1` - 构建工具
-- `tsx@^4.20.5` - TypeScript 执行器
+- `tsx@^4.23.15` - TypeScript 执行器
+- `vitest@5.1.2` + `@vitest/coverage-v8@5.1.2`
+- `@types/node@^26`
+
+Node.js：`^22.22.2 || ^24.15.0 || >=26`（`package.json` engines）。
 
 ### Go 依赖
 
@@ -561,6 +588,8 @@ src/
 │   ├── update.ts                # 更新命令
 │   ├── menu.ts                  # 交互式菜单
 │   ├── config-mcp.ts            # MCP 配置管理
+│   ├── backup.ts                # ccg backup（v3.8.0）
+│   ├── doctor.ts / skills.ts    # 健康检查 / 原生技能管理
 │   └── diagnose-mcp.ts          # MCP 诊断
 ├── i18n/
 │   └── index.ts                 # 国际化（v1.7.69+）
@@ -574,6 +603,9 @@ src/
     ├── installer-prompt.ts      # 提示词安装子模块
     ├── installer-template.ts    # 模板安装子模块
     ├── skill-registry.ts        # Skill Registry（v2.0.0 frontmatter 驱动）
+    ├── backup.ts                # 配置快照 / 恢复（v3.8.0）
+    ├── backend-models.ts        # 各后端 model / effort + {{MODEL_FLAGS}}（v3.8.0）
+    ├── model-selection.ts       # init / 菜单的模型与 effort 选项（v3.8.0）
     ├── migration.ts             # 版本迁移
     ├── version.ts               # 版本检查/下载
     ├── config.ts                # 配置管理
@@ -594,67 +626,16 @@ src/
 
 ```
 templates/
-├── commands/                    # 29 个斜杠命令
-│   ├── workflow.md              # 完整 6 阶段工作流
-│   ├── plan.md                  # 多模型协作规划
-│   ├── execute.md               # 多模型协作执行
-│   ├── codex-exec.md            # Codex 全权执行计划
-│   ├── context.md               # 项目上下文管理（.context）
-│   ├── enhance.md               # 内置 Prompt 增强
-│   ├── frontend.md              # 前端专项
-│   ├── backend.md               # 后端专项
-│   ├── feat.md                  # 智能功能开发
-│   ├── analyze.md               # 技术分析
-│   ├── debug.md                 # 问题诊断 + 修复
-│   ├── optimize.md              # 性能优化
-│   ├── test.md                  # 测试生成
-│   ├── review.md                # 代码审查
-│   ├── init.md                  # 初始化项目 CLAUDE.md
-│   ├── commit.md                # 智能 Git 提交
-│   ├── rollback.md              # 交互式回滚
-│   ├── clean-branches.md        # 清理已合并分支
-│   ├── worktree.md              # Worktree 管理
-│   ├── spec-init.md             # 初始化 OpenSpec 环境
-│   ├── spec-research.md         # 需求 → 约束集
-│   ├── spec-plan.md             # 多模型分析 → 执行计划
-│   ├── spec-impl.md             # 按规范执行 + 归档
-│   ├── spec-review.md           # 双模型交叉审查
-│   ├── team.md                  # Agent Teams 统一工作流
-│   ├── team-research.md         # Agent Teams 需求→约束
-│   ├── team-plan.md             # Agent Teams 规划
-│   ├── team-exec.md             # Agent Teams 并行实施
-│   ├── team-review.md           # Agent Teams 审查
-│   └── agents/                  # 7 个子智能体
-│       ├── planner.md           # 任务规划师
-│       ├── ui-ux-designer.md    # UI/UX 设计师
-│       ├── init-architect.md    # 初始化架构师
-│       ├── get-current-datetime.md  # 日期时间获取
-│       ├── team-architect.md    # 团队架构师（v1.8.3+）
-│       ├── team-qa.md           # QA 工程师（v1.8.3+）
-│       └── team-reviewer.md     # 代码审查员（v1.8.3+）
-├── prompts/                     # 19 个专家提示词
-│   ├── claude/                  # 6 个 Claude 提示词
-│   │   ├── analyzer.md
-│   │   ├── architect.md
-│   │   ├── debugger.md
-│   │   ├── optimizer.md
-│   │   ├── reviewer.md
-│   │   └── tester.md
-│   ├── codex/                   # 6 个 Codex 提示词
-│   │   ├── analyzer.md
-│   │   ├── architect.md
-│   │   ├── debugger.md
-│   │   ├── optimizer.md
-│   │   ├── reviewer.md
-│   │   └── tester.md
-│   └── gemini/                  # 7 个 Gemini 提示词
-│       ├── analyzer.md
-│       ├── architect.md
-│       ├── debugger.md
-│       ├── frontend.md
-│       ├── optimizer.md
-│       ├── reviewer.md
-│       └── tester.md
+├── commands/                    # 12 个核心命令（go / init / context / commit / rollback / clean-branches / worktree / spec-*）
+│   └── agents/                  # 7 个子智能体（planner / ui-ux-designer / init-architect / get-current-datetime / team-architect / team-qa / team-reviewer）
+├── commands-legacy/             # 18 个 legacy 命令（workflow / plan / execute / team* / frontend / backend / codex-exec / feat / analyze / debug / optimize / test / review / enhance）
+├── engine/                      # 策略文件 + model-router.md + phase-guide.md
+├── hooks/                       # 6 个 hook 脚本（含 v3.8.0 的 session-guards.js）
+├── codex/                       # Codex 模式：AGENTS.md / config.toml / hooks / agents
+├── spec/                        # spec 指南
+├── prompts/                     # 56 个专家提示词：7 个后端目录 × 8 个角色
+│   ├── antigravity/ claude/ codex/ gemini/ grok/ kimi/ opencode/
+│   └── (每个) analyzer / architect / builder / debugger / frontend / optimizer / reviewer / tester
 ├── output-styles/               # 8 种输出风格
 │   ├── engineer-professional.md
 │   ├── nekomata-engineer.md
@@ -666,8 +647,9 @@ templates/
 │   └── abyss-ritual.md
 ├── rules/                       # 全局规则（→ ~/.claude/rules/）
 │   ├── ccg-skills.md            # 质量关卡自动触发规则
-│   └── ccg-skill-routing.md     # 域知识自动路由规则
-└── skills/                      # 100+ 技能文件（质量关卡 + 域知识 + impeccable + 工具）
+│   ├── ccg-skill-routing.md     # 域知识自动路由规则
+│   └── ccg-codegraph.md         # 只在装了 codegraph 时安装（v3.8.0）
+└── skills/                      # 47 个 SKILL.md；也是原生插件根（v3.8.0）
     ├── run_skill.js
     ├── SKILL.md
     ├── tools/
@@ -678,7 +660,7 @@ templates/
     │   ├── gen-docs/            # 文档自动生成
     │   ├── override-refusal/    # /hi 反拒绝覆写器
     │   └── lib/                 # 共享工具库
-    ├── domains/                 # 10 大领域知识秘典（61 文件）
+    ├── domains/                 # 11 个目录；npm 包 10 个领域 / 51 个文件（security 不发 npm）
     │   ├── security/            # 红队/蓝队/渗透/审计/逆向/威胁情报
     │   ├── architecture/        # API/缓存/云原生/消息队列/安全架构
     │   ├── devops/              # Git/测试/数据库/性能/可观测性/成本优化
@@ -701,14 +683,10 @@ templates/
 
 ```
 bin/
-├── ccg.mjs                              # CLI 入口脚本
-├── codeagent-wrapper-darwin-amd64       # macOS Intel
-├── codeagent-wrapper-darwin-arm64       # macOS Apple Silicon
-├── codeagent-wrapper-linux-amd64        # Linux x64
-├── codeagent-wrapper-linux-arm64        # Linux ARM64
-├── codeagent-wrapper-windows-amd64.exe  # Windows x64
-└── codeagent-wrapper-windows-arm64.exe  # Windows ARM64
+└── ccg.mjs                              # CLI 入口脚本
 ```
+
+wrapper 二进制（darwin / linux / windows × amd64 / arm64）不在仓库里：由 CI（`build-binaries.yml`）编译上传到 GitHub Release 并同步 R2 镜像，安装时按平台下载。
 
 ---
 
@@ -719,11 +697,11 @@ graph TD
     User["用户"] --> CLI["npx ccg-workflow"]
     CLI --> Init["一键安装"]
 
-    Init --> Commands["~/.claude/commands/ccg/<br/>29 个命令"]
+    Init --> Commands["~/.claude/commands/ccg/<br/>12 核心 + 18 legacy 命令"]
     Init --> Agents["~/.claude/agents/ccg/<br/>7 个子智能体"]
-    Init --> Skills["~/.claude/skills/ccg/<br/>100+ 技能文件"]
-    Init --> Prompts["~/.claude/.ccg/prompts/<br/>19 个专家提示词"]
-    Init --> Binary["~/.claude/bin/<br/>codeagent-wrapper v5.10.0"]
+    Init --> Skills["~/.claude/skills/ccg/<br/>47 个 SKILL.md"]
+    Init --> Prompts["~/.claude/.ccg/prompts/<br/>56 个专家提示词"]
+    Init --> Binary["~/.claude/bin/<br/>codeagent-wrapper v5.17.0"]
     Init --> MCP["~/.claude.json<br/>MCP 配置（可选）"]
 
     User2["Claude Code 用户"] --> SlashCmd["/ccg:workflow<br/>/ccg:frontend<br/>..."]
@@ -731,7 +709,8 @@ graph TD
 
     Commands --> Wrapper["codeagent-wrapper"]
     Wrapper --> Codex["Codex CLI<br/>(后端)"]
-    Wrapper --> Gemini["Gemini CLI<br/>(前端)"]
+    Wrapper --> Antigravity["Antigravity agy<br/>(默认前端)"]
+    Wrapper --> Others["Claude / Gemini / Grok<br/>Kimi / OpenCode"]
 
     style CLI fill:#90EE90
     style Wrapper fill:#87CEEB
@@ -745,6 +724,7 @@ graph TD
 
 ### 1. 更新版本号
 - 编辑 `package.json` 中的 `version` 字段
+- 编辑 `.claude-plugin/marketplace.json` 的两处版本：`metadata.version` 和 `plugins[0].version`（`plugin-manifest.test.ts` 校验与 package.json 一致）
 
 ### 2. 更新 CHANGELOG.md
 - 在顶部添加新版本条目
@@ -762,6 +742,8 @@ graph TD
 - 更新命令数量、接口表等受影响的章节
 
 ### 5. 本地验证
+
+需要 Node.js `^22.22.2 || ^24.15.0 || >=26`（与 `engines` 一致；仓库已无 lint 步骤）。
 
 ```bash
 pnpm typecheck   # tsc --noEmit，必须在 build 前通过
@@ -819,6 +801,7 @@ npm 网页的 README 有服务端渲染缓存，发布后要等一会儿才更�
 
 ### 检查清单
 - [ ] package.json 版本号已更新
+- [ ] `.claude-plugin/marketplace.json` 两处版本号已更新（metadata.version + plugins[0].version）
 - [ ] CHANGELOG.md 已添加新版本条目
 - [ ] README.md **和 README.zh-CN.md** 已更新（命令表 + 使用说明 + 底部版本号，两份都要）
 - [ ] CLAUDE.md 已更新（Last Updated + 变更记录 + 受影响章节）
@@ -878,7 +861,7 @@ bundle 顺序就是 patch 顺序，挪动别人的条目等于悄悄改了别人
 ### 工具链隔离（已实测）
 
 `vitest.config.ts` 和 `tsconfig.json` 都只 include `src/**`，扫不到 `dsh-ccg/`；
-插件自己那 116 个测试用 `node --test` 跑：`cd dsh-ccg && npm test`。
+插件自己的测试（14 个文件、138 个 `test()`）用 `node --test` 跑：`cd dsh-ccg && npm test`（需要宿主 harness 的 peer 依赖，见下句软链）。
 仓库里的 `dsh-ccg/node_modules` 是指向 `~/.dsh/profiles/node_modules` 的**软链**
 （peer 依赖来自宿主 harness），⚠ `.gitignore` 里必须写 `node_modules` **不带斜杠** ——
 带斜杠只匹配真目录，软链会被提交进去。
@@ -886,4 +869,4 @@ bundle 顺序就是 patch 顺序，挪动别人的条目等于悄悄改了别人
 ---
 
 **扫描覆盖率**: 95%+
-**最后更新**: 2026-04-10
+**最后更新**: 2026-12-08

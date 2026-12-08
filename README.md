@@ -11,7 +11,7 @@
 [![CI](https://github.com/fengshao1227/ccg-workflow/actions/workflows/ci.yml/badge.svg)](https://github.com/fengshao1227/ccg-workflow/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/fengshao1227/ccg-workflow/graph/badge.svg)](https://codecov.io/gh/fengshao1227/ccg-workflow)
 [![Claude Code](https://img.shields.io/badge/Claude%20Code-Compatible-green.svg)](https://claude.ai/code)
-[![Node](https://img.shields.io/badge/Node.js-%3E%3D20-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
+[![Node](https://img.shields.io/badge/Node.js-%3E%3D22.22-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![Follow on X](https://img.shields.io/badge/X-@CCG__Workflow-black?logo=x&logoColor=white)](https://x.com/CCG_Workflow)
 ![star](https://atomgit.com/fengshao1227/ccg-workflow/star/badge.svg)
 [![Docs](https://img.shields.io/badge/Docs-ccg.fengshao1227.com-blue?style=for-the-badge&logo=readthedocs&logoColor=white)](https://ccg.fengshao1227.com/)
@@ -139,7 +139,7 @@ CCG Engine:
   2. Classifies: feature / L complexity / backend / high risk
   3. Selects strategy: full-collaborate
   4. Creates .ccg/tasks/add-jwt-auth/task.json
-  5. Launches dual-model analysis (Codex + Gemini in parallel)
+  5. Launches dual-model analysis (Codex + Antigravity in parallel)
   6. Produces plan → HARD STOP for your approval
   7. Spawns Agent Teams Builders for parallel implementation
   8. Runs quality gates + dual-model cross-review
@@ -187,6 +187,8 @@ Simple tasks run fast with zero overhead. Complex tasks get the full engine.
 
 Context survives compaction. Sub-agents born with spec in their prompt. Zero state loss.
 
+A fifth script, `session-guards.js`, only does something when you opt in to the [session guards](#session-guards-opt-in).
+
 ### Task System — Persistent Lifecycle
 
 Medium+ complexity tasks get a persistent directory:
@@ -211,11 +213,13 @@ Medium+ complexity tasks get a persistent directory:
 | `/ccg:verify-module` | Module structure check |
 | `/ccg:gen-docs` | Auto-generate README + DESIGN |
 
-### 100+ Domain Knowledge Files
+### Domain Knowledge Files
 
-When your message mentions security, caching, RAG, Kubernetes, etc., the relevant knowledge file is auto-injected. 10 domains, 61 files:
+When your message mentions caching, RAG, Kubernetes, etc., the relevant knowledge file is auto-injected. 10 domains, 51 files ship with the npm package:
 
-`Security` · `Architecture` · `DevOps` · `AI/MLOps` · `Development` · `Frontend Design` · `Infrastructure` · `Mobile` · `Data Engineering` · `Orchestration`
+`Architecture` · `DevOps` · `AI/MLOps` · `Development` · `Frontend Design` · `Infrastructure` · `Mobile` · `Data Engineering` · `Orchestration` · `SEO`
+
+The security notes (`domains/security/`) stay in the GitHub repository and are not published to npm.
 
 ### Standalone Skills — battle-tested website workflows (v3.5.1)
 
@@ -231,7 +235,7 @@ Self-contained skills, each usable on its own or auto-triggered by intent. Drawn
 
 ## Commands
 
-### Core (v3.0 default: 13 commands)
+### Core (v3.0 default: 12 commands)
 
 | Command | Description |
 |---------|-------------|
@@ -269,9 +273,9 @@ npx ccg-workflow
 npx ccg-workflow init --skip-prompt
 ```
 
-Requires **Node.js 20+** and **Claude Code CLI**. Codex CLI, Grok CLI, Kimi Code CLI, and Antigravity are optional (enable multi-model features).
+Requires **Node.js 22.22.2+** (or 24.15+ / 26+) and **Claude Code CLI**. Codex CLI, Grok CLI, Kimi Code CLI, and Antigravity are optional (enable multi-model features).
 
-**Option B — native plugin (skills only, zero dependencies, v3.5.1+)**
+**Option B — native plugin (skills only, zero dependencies)**
 
 Want just the skills (web-ops toolkit, quality gates, frontend-design, domain knowledge) without the multi-model orchestration?
 
@@ -282,11 +286,17 @@ claude plugin install ccg@ccg
 
 Skills are invoked as `/ccg:<skill>`. No npx, no binary. The multi-model commands ship only through Option A (their templates carry install-time placeholders that a native plugin can't resolve).
 
+> Before v3.8.0 the plugin exposed a single skill (`ccg:ccg-skills`) instead of all 47. If you installed it earlier, run `claude plugin marketplace update ccg` and then `claude plugin update ccg@ccg`.
+
 ## CLI Commands
 
 ```bash
-npx ccg-workflow                          # Interactive menu
+npx ccg-workflow                          # Interactive menu (also: ccg menu)
 npx ccg-workflow init                     # 4-step install wizard
+npx ccg-workflow update                   # Update templates, hooks and binary (interactive)
+npx ccg-workflow backup list              # Config snapshots taken before CCG changes anything
+npx ccg-workflow backup restore latest    # Restore one (takes a snapshot of the current state first)
+npx ccg-workflow backup prune --keep 10   # Keep only the newest N
 npx ccg-workflow doctor                   # Environment health check
 npx ccg-workflow doctor --json            # Machine-readable health report
 npx ccg-workflow skills list              # Catalog and native selection
@@ -306,17 +316,31 @@ npx ccg-workflow diagnose-mcp             # Diagnose MCP issues
 ```
 ~/.claude/
 ├── commands/ccg/          # Slash commands
-├── hooks/ccg/             # Hook scripts (5 files)
+├── hooks/ccg/             # Hook scripts (6 files)
 ├── skills/ccg/            # Legacy bundled skills
 ├── skills/ccg-<slug>      # Selected native skill entries
 ├── .ccg-skills/           # Native selection manifest and resource cache
 ├── rules/                 # Auto-trigger rules
 ├── .ccg/
-│   ├── config.toml        # Model routing, MCP, performance
+│   ├── config.toml        # Model routing, per-backend model/effort, MCP, performance
+│   ├── backups/           # Config snapshots (ccg backup; kept by uninstall)
 │   ├── engine/            # 10 strategy files + model router
-│   └── prompts/           # Expert prompts (codex/gemini/claude)
+│   └── prompts/           # Expert prompts for 7 backends (codex/claude/antigravity/gemini/grok/kimi/opencode)
 └── bin/codeagent-wrapper  # Multi-model bridge (Go binary)
 ```
+
+### Models and Reasoning Effort
+
+`init` and the menu's model routing ask, for each backend you chose, a model (a listed id, the CLI default, or a custom id), a reasoning effort, and an optional higher effort for reviews. They are stored per backend:
+
+```toml
+[routing.models.codex]
+model = "gpt-6.2-sol"   # "" = let the CLI pick its default
+effort = "medium"       # omitted = CLI default
+reviewEffort = "high"   # used instead of effort for reviewer calls
+```
+
+Templates pass them to `codeagent-wrapper` as `--model`, `--effort` and `--review-effort`. Each flag takes an optional `<backend>=` prefix, e.g. `--model codex=gpt-6.2-sol --effort antigravity=high`. Gemini and Kimi have no effort flag, so effort is ignored for them; an unknown effort level is logged and dropped. The old `--gemini-model` / `--grok-model` / `--kimi-model` / `--opencode-model` flags and the old `geminiModel` / `grokModel` / ... config keys still work. The Grok default is now `grok-4.7`; a saved `grok-composer-2.5-fast` is switched to `grok-4.7-build-fast`.
 
 ### Environment Variables
 
@@ -328,14 +352,28 @@ Set in `~/.claude/settings.json` under `"env"`:
 | `CODEAGENT_POST_MESSAGE_DELAY` | `5` | Post-completion delay |
 | `CODEAGENT_BROWSER` | `default` | Set to `builtin` to stop opening the system browser for the Web UI |
 | `CODEAGENT_AGY_SETTINGS` | - | Settings file passed to agy as `--settings` (needs an agy that has the flag) |
+| `CODEAGENT_AGY_REQUIRE_APPROVAL` | unset | Set `1` to stop passing `--dangerously-skip-permissions` to agy (passed by default since v3.8.0; headless agy denies anything it would ask about) |
+| `CODEAGENT_MODEL` / `CODEAGENT_EFFORT` | unset | Lowest-priority fallback model / effort when no flag is given |
 | `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS` | unset | Set `1` for parallel Agent Teams |
+
+### Session Guards (opt-in)
+
+Off by default. Set `CCG_GUARDS=all`, or a comma list of the guards you want:
+
+| Guard | Flags |
+|-------|-------|
+| `long-command` | A Bash command longer than `CCG_GUARD_MAX_COMMAND` (8000) characters. Windows only, where Git Bash truncates long commands silently; `CCG_GUARD_FORCE_LONG=1` checks on every OS |
+| `wrapper-concurrency` | A new `codeagent-wrapper` call while `CCG_GUARD_MAX_WRAPPERS` (4) are already running |
+| `repeat-failure` | The next attempt of a command that already failed the same way `CCG_GUARD_MAX_REPEAT` (3) times |
+
+`CCG_GUARD_MODE=warn` (default) adds a note to Claude's context; `block` denies the call. `CCG_GUARD_STATE_DIR` moves the state files. `repeat-failure` uses the `PostToolUseFailure` hook, which CCG registers only when it detects Claude Code 2.1.101 or newer. A guard that hits an internal error lets the call through.
 
 ## Update / Uninstall
 
 ```bash
-npx ccg-workflow@latest     # Update to latest
-npx ccg-workflow doctor     # Check health after update
-npx ccg-workflow uninstall  # Clean uninstall
+npx ccg-workflow@latest update   # Update to latest
+npx ccg-workflow doctor          # Check health after update
+npx ccg-workflow uninstall       # Clean uninstall (keeps ~/.claude/.ccg/backups)
 ```
 
 ## Credits
@@ -381,4 +419,4 @@ MIT
 
 ---
 
-v3.7.7 | [Issues](https://github.com/fengshao1227/ccg-workflow/issues) | [Contributing](./CONTRIBUTING.md)
+v3.8.0 | [Issues](https://github.com/fengshao1227/ccg-workflow/issues) | [Contributing](./CONTRIBUTING.md)
