@@ -54,6 +54,73 @@ const MCP_PROVIDERS: Record<string, { tool: string, param: string }> = {
   'fast-context': { tool: 'mcp__fast-context__fast_context_search', param: 'query' },
 }
 
+// ═══════════════════════════════════════════════════════
+// Conditional MCP blocks — name only tools the user has
+// ═══════════════════════════════════════════════════════
+
+/**
+ * A sub-agent told to use an MCP tool it cannot see does not fail — it carries
+ * on without it (v3.6.3). So templates wrap every named MCP tool:
+ *
+ *   <!-- ccg:if-mcp context7 -->…<!-- ccg:else -->…<!-- ccg:end -->
+ *
+ * `ids` is one server id or several joined by `|` (any of them). The pseudo-id
+ * `search` means the code-search provider picked at init (`mcpProvider`), so
+ * templates need not repeat the ace-tool / fast-context / contextweaver list.
+ * `else` is optional. A marker alone on its line takes its line break with it.
+ * No nesting.
+ *
+ * HTML comments because no template uses them, they vanish when rendered, and a
+ * file copied without injection still reads sensibly.
+ */
+const MCP_MARKER_LINE_RE = /^[ \t]*(<!-- ccg:(?:if-mcp [\w.|-]+|else|end) -->)[ \t]*\r?\n/gm
+const MCP_BLOCK_RE = /<!-- ccg:if-mcp ([\w.|-]+) -->([\s\S]*?)(?:<!-- ccg:else -->([\s\S]*?))?<!-- ccg:end -->/g
+
+/**
+ * `mcpServers` undefined = inventory unknown → treat every server as present,
+ * which is exactly what templates said before this mechanism existed.
+ */
+export function isMcpAvailable(id: string, mcpServers: readonly string[] | undefined, mcpProvider: string): boolean {
+  if (id === 'search') return mcpProvider !== 'skip'
+  if (mcpServers === undefined) return true
+  return mcpServers.includes(id)
+}
+
+export function applyMcpConditionals(content: string, mcpServers: readonly string[] | undefined, mcpProvider: string): string {
+  if (!content.includes('<!-- ccg:')) return content
+  return content
+    .replace(MCP_MARKER_LINE_RE, '$1')
+    .replace(MCP_BLOCK_RE, (_m, ids: string, present: string, absent: string | undefined) =>
+      ids.split('|').some(id => isMcpAvailable(id, mcpServers, mcpProvider)) ? present : (absent ?? ''))
+}
+
+/**
+ * MCP server ids available to Claude Code, to pass as `mcpServers`.
+ *
+ * Source: user-scope `mcpServers` in ~/.claude.json (what Claude Code loads for
+ * every project), plus `planned` — servers the caller installs later in the same
+ * run. init writes templates *before* it installs MCP servers, so the file alone
+ * would drop context7 & co. on a first install. A missing file means no servers;
+ * an unreadable one returns undefined (unknown → keep every mention).
+ */
+export async function detectInstalledMcpServers(
+  planned: readonly string[] = [],
+  configPath: string = join(homedir(), '.claude.json'),
+): Promise<string[] | undefined> {
+  let servers: string[] = []
+  if (await fs.pathExists(configPath)) {
+    try {
+      const parsed = JSON.parse(await fs.readFile(configPath, 'utf-8'))
+      const map = parsed?.mcpServers
+      servers = map && typeof map === 'object' ? Object.keys(map) : []
+    }
+    catch {
+      return undefined
+    }
+  }
+  return [...new Set([...servers, ...planned])].sort()
+}
+
 /**
  * Replace template variables in content based on user configuration.
  * Injects model routing configs and MCP provider tool names at install time.
@@ -92,8 +159,12 @@ export function injectConfigVariables(content: string, config: {
   }
   liteMode?: boolean
   mcpProvider?: string
+  /** Installed MCP server ids (see detectInstalledMcpServers); undefined = unknown. */
+  mcpServers?: readonly string[]
 }): string {
-  let processed = content
+  const mcpProvider = config.mcpProvider || 'ace-tool'
+  // First, so placeholders inside a dropped branch never matter.
+  let processed = applyMcpConditionals(content, config.mcpServers, mcpProvider)
 
   // Model routing injection
   const routing = config.routing || {}
@@ -241,7 +312,6 @@ export function injectConfigVariables(content: string, config: {
   processed = processed.replace(/\{\{LITE_MODE_FLAG\}\}/g, liteModeFlag)
 
   // MCP tool injection based on provider (registry-driven)
-  const mcpProvider = config.mcpProvider || 'ace-tool'
   if (mcpProvider === 'skip') {
     // MCP skipped: multi-step fallback replacement (unique logic, not in registry)
     processed = processed.replace(/,\s*\{\{MCP_SEARCH_TOOL\}\}/g, '')

@@ -15,7 +15,7 @@ description: '多模型技术分析（并行执行）：{{BACKEND_PRIMARY}} 后�
 ## 你的角色
 
 你是**分析协调者**，编排多模型分析流程：
-- **ace-tool** – 代码上下文检索
+- **`{{MCP_SEARCH_TOOL}}`** – 代码上下文检索
 - **{{BACKEND_PRIMARY}}** – 后端/系统视角（**后端权威**）
 - **{{FRONTEND_PRIMARY}}** – 前端/用户视角（**前端权威**）
 - **Claude (自己)** – 综合见解
