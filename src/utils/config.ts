@@ -4,10 +4,20 @@ import { homedir } from 'node:os'
 import { join } from 'pathe'
 import { parse, stringify } from 'smol-toml'
 import { version as packageVersion } from '../../package.json'
+import { migrateRetiredModels } from './backend-models'
 
 // v1.4.0: 配置目录统一到 ~/.claude/.ccg/
 const CCG_DIR = join(homedir(), '.claude', '.ccg')
 const CONFIG_FILE = join(CCG_DIR, 'config.toml')
+
+const shownNotices = new Set<string>()
+
+function noticeOnce(message: string): void {
+  if (shownNotices.has(message))
+    return
+  shownNotices.add(message)
+  console.warn(message)
+}
 
 export function getCcgDir(): string {
   return CCG_DIR
@@ -25,7 +35,12 @@ export async function readCcgConfig(): Promise<CcgConfig | null> {
   try {
     if (await fs.pathExists(CONFIG_FILE)) {
       const content = await fs.readFile(CONFIG_FILE, 'utf-8')
-      return parse(content) as unknown as CcgConfig
+      const config = parse(content) as unknown as CcgConfig
+      // Retired model ids (e.g. grok-composer-2.5-fast) are mapped in memory;
+      // the next write (init / menu) persists the replacement.
+      for (const notice of migrateRetiredModels(config?.routing))
+        noticeOnce(notice)
+      return config
     }
   }
   catch {

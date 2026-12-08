@@ -3,6 +3,8 @@ import { fileURLToPath } from 'node:url'
 import fs from 'fs-extra'
 import { dirname, join } from 'pathe'
 import { isWindows } from './platform'
+import type { RoutingModelFields } from './backend-models'
+import { injectModelFlags, resolveBackendOptions, usedBackends, wrapperFlagsFor } from './backend-models'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = dirname(__filename)
@@ -129,7 +131,7 @@ export async function detectInstalledMcpServers(
  * 'fast-context', 'skip' (fallback to Glob+Grep).
  */
 export function injectHookConfig(content: string, config: {
-  routing?: { frontend?: { primary?: string }, backend?: { primary?: string }, geminiModel?: string, grokModel?: string, kimiModel?: string, opencodeModel?: string }
+  routing?: RoutingModelFields
   liteMode?: boolean
   skillsProfile?: string[]
 }, installDir: string): string {
@@ -139,7 +141,10 @@ export function injectHookConfig(content: string, config: {
     installDir,
     frontend: backends.includes(routing.frontend?.primary ?? '') ? routing.frontend!.primary : 'antigravity',
     backend: backends.includes(routing.backend?.primary ?? '') ? routing.backend!.primary : 'codex',
-    models: { gemini: routing.geminiModel, grok: routing.grokModel, kimi: routing.kimiModel, opencode: routing.opencodeModel },
+    models: Object.fromEntries((['gemini', 'grok', 'kimi', 'opencode'] as const).map(b => [b, resolveBackendOptions(routing, b).model || undefined])),
+    // Ready-made wrapper flags per backend (model + effort + review effort),
+    // so hooks building ad-hoc wrapper calls match the installed templates.
+    wrapperFlags: Object.fromEntries(usedBackends(routing).map(b => [b, wrapperFlagsFor(routing, b).trim()])),
     liteMode: config.liteMode === true,
     nativeSkills: config.skillsProfile !== undefined,
   }
@@ -156,6 +161,7 @@ export function injectConfigVariables(content: string, config: {
     grokModel?: string
     kimiModel?: string
     opencodeModel?: string
+    models?: RoutingModelFields['models']
   }
   liteMode?: boolean
   mcpProvider?: string
@@ -189,6 +195,12 @@ export function injectConfigVariables(content: string, config: {
   const routingMode = routing.mode || 'smart'
   processed = processed.replace(/\{\{ROUTING_MODE\}\}/g, routingMode)
 
+  // Per-backend model / effort / review-effort flags (v3.8.0). Line-aware:
+  // a hard-coded `--backend x` gets x's flags, `--backend <a|b>` gets a's
+  // and b's (backend-scoped, the wrapper keeps the selected one), and a
+  // runtime `--backend $MODEL` gets every configured backend's.
+  processed = injectModelFlags(processed, routing)
+
   // Gemini model flag — inject at install time with line-aware substitution.
   //
   // When gemini is used for any role, we need `--gemini-model <name>` on
@@ -204,10 +216,10 @@ export function injectConfigVariables(content: string, config: {
   //     `--backend claude`, etc.) — strip the flag on that line.
   //   - If the line uses a conditional expression (`--backend <codex|gemini>`)
   //     or hard-codes gemini — keep the flag (AI picks at runtime).
-  const geminiModel = routing.geminiModel || 'gemini-3.1-pro-preview'
+  const geminiModel = resolveBackendOptions(routing, 'gemini').model
   const usesGemini = frontendPrimary === 'gemini' || backendPrimary === 'gemini'
 
-  if (!usesGemini) {
+  if (!usesGemini || !geminiModel) {
     // Neither frontend nor backend is gemini — no flag needed anywhere.
     processed = processed.replace(/\{\{GEMINI_MODEL_FLAG\}\}/g, '')
   }
@@ -234,11 +246,11 @@ export function injectConfigVariables(content: string, config: {
   // Grok model flag — same line-aware substitution as GEMINI_MODEL_FLAG:
   // strip the flag on lines that hard-code a non-grok backend, keep it on
   // conditional / grok / runtime-variable ($MODEL) lines.
-  const grokModel = routing.grokModel || 'grok-4.5'
+  const grokModel = resolveBackendOptions(routing, 'grok').model
   const usesGrok = frontendPrimary === 'grok' || backendPrimary === 'grok'
     || frontendModels.includes('grok') || backendModels.includes('grok')
 
-  if (!usesGrok) {
+  if (!usesGrok || !grokModel) {
     processed = processed.replace(/\{\{GROK_MODEL_FLAG\}\}/g, '')
   }
   else {
@@ -259,7 +271,7 @@ export function injectConfigVariables(content: string, config: {
 
   // Kimi model flag — optional: an empty kimiModel means "use whatever
   // default_model kimi's own config.toml declares", so emit nothing.
-  const kimiModel = (routing.kimiModel || '').trim()
+  const kimiModel = resolveBackendOptions(routing, 'kimi').model
   const usesKimi = frontendPrimary === 'kimi' || backendPrimary === 'kimi'
     || frontendModels.includes('kimi') || backendModels.includes('kimi')
 
@@ -283,7 +295,7 @@ export function injectConfigVariables(content: string, config: {
   }
 
   // Opencode model flag — optional, same line-aware rules as the others.
-  const opencodeModel = (routing.opencodeModel || '').trim()
+  const opencodeModel = resolveBackendOptions(routing, 'opencode').model
   const usesOpencode = frontendPrimary === 'opencode' || backendPrimary === 'opencode'
     || frontendModels.includes('opencode') || backendModels.includes('opencode')
 
