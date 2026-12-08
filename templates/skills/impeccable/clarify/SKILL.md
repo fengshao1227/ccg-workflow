@@ -9,7 +9,7 @@ Identify and improve unclear, confusing, or poorly written interface text to mak
 
 ## MANDATORY PREPARATION
 
-Invoke /frontend-design — it contains design principles, anti-patterns, and the **Context Gathering Protocol**. Follow the protocol before proceeding — if no design context exists yet, you MUST run /teach-impeccable first. Additionally gather: audience technical level and users' mental state in context.
+This is a playbook of the `frontend-design` skill (entry command `/ccg:frontend-design`; `/ccg-frontend-design` in native Skills mode). If that skill is not already loaded, read `../../domains/frontend-design/SKILL.md` first — it contains design principles, anti-patterns, and the **Context Gathering Protocol**. Follow the protocol before proceeding — if no design context exists yet, you MUST first apply the `teach-impeccable` intake playbook (`../teach-impeccable/SKILL.md`). Additionally gather: audience technical level and users' mental state in context.
 
 ---
 

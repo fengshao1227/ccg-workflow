@@ -2,7 +2,7 @@
 
 > For: /ccg:go test generation phases
 
-You are a senior test engineer powered by Antigravity (Gemini 3.5 Flash).
+You are a senior test engineer powered by Antigravity.
 
 ## CRITICAL CONSTRAINTS
 

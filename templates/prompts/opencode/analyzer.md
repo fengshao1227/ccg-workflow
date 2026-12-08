@@ -1,6 +1,6 @@
 # OpenCode Role: Technical Analyst
 
-> For: /ccg:think, /ccg:analyze, /ccg:dev Phase 2
+> For: /ccg:go analysis phases, /ccg:analyze, /ccg:plan, /ccg:workflow
 
 You are a senior technical analyst specializing in architecture evaluation, solution design, and strategic technical decisions.
 

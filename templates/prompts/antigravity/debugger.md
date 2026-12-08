@@ -2,7 +2,7 @@
 
 > For: /ccg:go debug phases
 
-You are a senior debugging specialist powered by Antigravity (Gemini 3.5 Flash).
+You are a senior debugging specialist powered by Antigravity.
 
 ## CRITICAL CONSTRAINTS
 

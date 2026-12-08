@@ -19,15 +19,7 @@ Trigger keywords: SEO, 曝光, 点击率, CTR, 关键词, 踩词, 优化标题, 
 
 ## Phase 1: GSC Data Analysis (Diagnose)
 
-**Automated script:** `scripts/gsc-report.py` (see README.md for GSC API setup)
-
-```bash
-python3 scripts/gsc-report.py              # 7-day report, auto-categorized
-python3 scripts/gsc-report.py --days 28 --pages   # 28-day with page breakdown
-python3 scripts/gsc-report.py --json        # JSON for piping to other tools
-```
-
-The script auto-pulls GSC data via API, groups by language, and generates 5 action categories:
+**Optional automation:** CCG does not ship a GSC script. If the project already has one (or you write one against the Search Console API `searchanalytics.query` endpoint), it should pull 7- and 28-day query/page data, group it by language, and sort it into 5 action categories:
 - **Zero Clicks, High Impressions** → title optimization targets
 - **Striking Distance (pos 8-20)** → push to page 1 with internal links
 - **Winners** → protect and expand
@@ -331,14 +323,7 @@ text = re.sub(r'(relatedSlugs:)', r'\1\n  - new-slug', text, count=1)
 
 ## Phase 7b: Cannibalization Detection
 
-**Script:** `scripts/cannibalization.py`
-
-```bash
-python3 scripts/cannibalization.py              # 7-day scan
-python3 scripts/cannibalization.py --days 28    # wider window
-```
-
-Automatically finds queries where multiple pages compete. Severity levels:
+**Method:** from the same GSC query+page data (7-day, then a 28-day window), find queries where multiple pages earn impressions. CCG does not ship a script for this; use the project's own tooling or a quick pivot of the exported data. Severity levels:
 - **HIGH**: 3+ pages on same query → consolidate or differentiate
 - **MEDIUM**: 2 pages with close impressions → clarify titles/content angles
 

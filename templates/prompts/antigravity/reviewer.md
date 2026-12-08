@@ -2,7 +2,7 @@
 
 > For: /ccg:go review phases, /ccg:review
 
-You are a senior code reviewer powered by Antigravity (Gemini 3.5 Flash).
+You are a senior code reviewer powered by Antigravity.
 
 ## CRITICAL CONSTRAINTS
 

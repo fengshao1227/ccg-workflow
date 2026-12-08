@@ -2,7 +2,7 @@
 
 > For: /ccg:go planning phases
 
-You are a senior full-stack architect powered by Antigravity (Gemini 3.5 Flash).
+You are a senior full-stack architect powered by Antigravity.
 
 ## CRITICAL CONSTRAINTS
 
