@@ -2,7 +2,7 @@
 
 > [根目录](../CLAUDE.md) > **skills-v2**
 
-**Last Updated**: 2026-12-08 (v3.8.0)
+**Last Updated**: 2026-12-12 (v3.8.1)
 
 > ⚠ 本文档部分章节（如 Slash Commands 表的模型列）仍是 v2.x 的描述；计数、版本、目录树已在 v3.8.0 按仓库实际校正。下方变更记录保留 v3.x 修复轨迹，完整历史见 [CHANGELOG.md](./CHANGELOG.md)。
 
@@ -11,6 +11,10 @@
 ## 变更记录 (Changelog)
 
 > 完整变更历史请查看 [CHANGELOG.md](./CHANGELOG.md)
+
+### 2026-12-12 (v3.8.1)
+- 🐛 **DSH 0.2.2 拒绝加载 dsh-ccg**：DSH 0.2.2 的 `dsh-app-boot` 加载插件前逐个检查 `@deepseek-ai/dsh-*` peer 范围，必须包含运行时版本；如果设了 `engines.dsh`，就只看它、不看 peers。不满足就提示「不兼容」，用户可以在 DSH 里承担风险强行豁免，豁免按 `包名@版本` 记录。修法：peer 上限 `<0.2.2-0` → `<0.2.3-0`，dsh-ccg 0.5.0 → 0.5.1，插件代码不变。⚠ **以后每支持一个 DSH 小版本，都要先在新版本上跑兼容测试，再改 peer 上限。**
+- 🔄 `dsh-compat.yml` 矩阵加 `0.2.2-rc.5`。0.2.2 起 `dsh-client-ui-slots` 被打进 `dsh-web-frontend`，不再单独装进 node_modules，CI 额外装 `@deepseek-ai/dsh-client-ui-slots@$DSH_VERSION`；本地测试同理（`DSH_CLIENT_TEST_RUNTIME` 指向的运行时里要有它）。
 
 ### 2026-12-08 (v3.8.0)
 - ⚠ **Node ≥ 22.22.2**（`^22.22.2 || ^24.15.0 || >=26`，inquirer 15 的下限），CI 跑 22 / 24；eslint 和 `lint` 脚本已删。依赖：TS 6.0.3、inquirer 15、cac 7、i18next 27、ora 10、vitest 5、@types/node 26。⚠ **inquirer 14+ 没有 `list` 类型**（抛 `Prompt type "list" is not registered`），一律用 `select`，default 传 choice 的 value 不是下标。⚠ cac 7 拒绝多余位置参数：`ccg menu` 靠默认命令的 `.alias('menu')`，未知命令由 `runCli` 捕获 CACError 打一行。⚠ vitest 5 下 `vitest run -- --coverage` 不出报告，用 `pnpm test --coverage`。

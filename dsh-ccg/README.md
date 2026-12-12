@@ -2,7 +2,7 @@
 
 **CCG's multi-model role matrix for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) — seven role-pinned delegation tools, each on its own model, with no external CLI. Any role can answer as a panel of models, or be hired as a live teammate with files of its own. Ownership and project decisions are durable.**
 
-[中文](./README.zh-CN.md) · MIT · supports dsh `0.2.0-rc.2` / `0.2.1-alpha.2` · part of [CCG](https://github.com/fengshao1227/ccg-workflow) — ⭐ the repo, not this folder
+[中文](./README.zh-CN.md) · MIT · supports dsh `0.2.0-rc.2` / `0.2.1-alpha.2` / `0.2.2-rc.5` · part of [CCG](https://github.com/fengshao1227/ccg-workflow) — ⭐ the repo, not this folder
 
 ---
 
@@ -167,7 +167,7 @@ Deliberately narrow. It is not a log of what happened — the transcript is that
 
 ## Verified, not asserted
 
-Current compatibility checks use isolated official dsh `0.2.0-rc.2` and `0.2.1-alpha.2` with a local simulated provider: install and reinstall, the real browser card, profile edits and revision conflicts, restart recovery, single roles, two-model panels, team completion, and follow-up to the same child after restart. These establish the harness integration; they do not establish paid vendor API compatibility. The 0.1.x runs below are historical.
+Current compatibility checks use isolated official dsh `0.2.0-rc.2` and `0.2.1-alpha.2` with a local simulated provider: install and reinstall, the real browser card, profile edits and revision conflicts, restart recovery, single roles, two-model panels, team completion, and follow-up to the same child after restart. These establish the harness integration; they do not establish paid vendor API compatibility. `0.2.2-rc.5` has the contract test suite in CI plus a real boot with the browser card rendering; the delegation flows above were not rerun on it. The 0.1.x runs below are historical.
 
 Checked on a real dsh install (`0.1.0-rc.6`, pi-ai gateway) by reading the session store — the ground truth of which model served which turn:
 
@@ -292,7 +292,7 @@ The conventions published to the system prompt are generated from the resolved m
 
 ## Requirements
 
-- DeepSeek Harness `0.2.0-rc.2` or `0.2.1-alpha.2` (developer preview; older 0.1.x is no longer supported)
+- DeepSeek Harness `0.2.0-rc.2`, `0.2.1-alpha.2` or `0.2.2-rc.5` (developer preview; older 0.1.x is no longer supported)
 - At least one configured provider route, with its credential stored through the harness (the web **Settings › Models** page writes it) — a route whose `apiKeyEnv` is unset fails at the first request, not at boot
 - A subagent provider with the `persona` capability for personas to apply (`spawn`, the default, has it)
 

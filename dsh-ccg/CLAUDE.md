@@ -19,9 +19,9 @@ add` writes only the first.
 
 ---
 
-## Current contract — 0.5.0
+## Current contract — 0.5.1
 
-Supports dsh 0.2.0-rc.2 and 0.2.1-alpha.2. Historical 0.1.x verification below describes previous releases, not current compatibility.
+Supports dsh 0.2.0-rc.2, 0.2.1-alpha.2 and 0.2.2-rc.5. DSH 0.2.2 refuses a plugin unless every `@deepseek-ai/dsh-*` peer range contains the runtime version (or `engines.dsh` does, which then overrides the peers), so the peer ceiling must move with each tested minor; 0.2.2 also stopped installing `@deepseek-ai/dsh-client-ui-slots` as its own package, which the compat CI installs explicitly for the client test. Historical 0.1.x verification below describes previous releases, not current compatibility.
 
 - Settings owns forms, not business configuration: strong/worker/roles/team are volatile Config references. The Loader commits them and dispatches `loader/volatile-update`; CCG serializes matrix replacement. `internal/config` rejects invalid role matrices before persistence.
 - Forms and revisions belong to the actual Loader entry id. Writes target that profile's `cordis.patch.yml`; old home settings imports are owned by dsh. CCG uses optional settings.configure with its own fiber and keeps ordinary Config fields intact.

@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [3.8.1] - 2026-12-12
+
+> **升级须知**：DeepSeek Harness 用户更新后重新运行 `npx ccg-workflow@latest dsh install --profile <配置档>`，再重启 dsh。
+
+### 🐛 修复
+
+- **DSH 0.2.2 拒绝加载 dsh-ccg** — DSH 0.2.2 加载插件前会检查 `peerDependencies`：每个 `@deepseek-ai/dsh-*` 的范围都必须包含当前运行时版本。dsh-ccg 0.5.0 写的是 `<0.2.2-0`，因此在 0.2.2-rc.5 上提示「不兼容，运行它可能导致崩溃或数据丢失」。插件代码不用改，上限放宽到 `<0.2.3-0`，dsh-ccg 升到 0.5.1。在 0.2.2-rc.5 上 138 个插件测试全部通过；实际启动后插件显示运行中，CCG 角色矩阵卡片正常显示。
+
+### 🔄 变更
+
+- DSH 兼容 CI 增加 `0.2.2-rc.5`。0.2.2 把 `dsh-client-ui-slots` 打进了前端包，npm 不再单独安装它，CI 为浏览器侧契约测试显式装一份。
+
+---
+
 ## [3.8.0] - 2026-12-08
 
 > **升级须知**

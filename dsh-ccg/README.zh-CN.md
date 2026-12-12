@@ -2,7 +2,7 @@
 
 **把 CCG 的多模型角色矩阵搬进 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) —— 七个角色委派工具，各自跑在自己的模型上，不依赖任何外部 CLI。任一角色都能挂多个模型同时作答，也能被雇成有自己文件的常驻队友。所有权与项目决策都是持久的。**
 
-[English](./README.md) · MIT · 支持 dsh `0.2.0-rc.2` / `0.2.1-alpha.2` · 隶属 [CCG](https://github.com/fengshao1227/ccg-workflow) —— ⭐ 请点仓库，不是这个目录
+[English](./README.md) · MIT · 支持 dsh `0.2.0-rc.2` / `0.2.1-alpha.2` / `0.2.2-rc.5` · 隶属 [CCG](https://github.com/fengshao1227/ccg-workflow) —— ⭐ 请点仓库，不是这个目录
 
 ---
 
@@ -167,7 +167,7 @@ send_message. To take the files back first, call ccg_roster with action "release
 
 ## 是实测，不是宣称
 
-当前兼容验证使用隔离的官方 dsh `0.2.0-rc.2` 与 `0.2.1-alpha.2`，接本地模拟 provider：实际安装和重装、浏览器卡片、profile 保存与版本冲突、重启恢复、单角色、双模型群、队友完成，以及重启后向同一子级继续发消息。这些验证的是 harness 集成，不代表真实付费厂商 API 验证。下面的 0.1.x 记录属于历史验证。
+当前兼容验证使用隔离的官方 dsh `0.2.0-rc.2` 与 `0.2.1-alpha.2`，接本地模拟 provider：实际安装和重装、浏览器卡片、profile 保存与版本冲突、重启恢复、单角色、双模型群、队友完成，以及重启后向同一子级继续发消息。这些验证的是 harness 集成，不代表真实付费厂商 API 验证。`0.2.2-rc.5` 跑过 CI 契约测试，并实际启动、确认浏览器卡片正常渲染；上面那些委派流程没有在它上面重跑。下面的 0.1.x 记录属于历史验证。
 
 在真实 dsh 环境（`0.1.0-rc.6`，pi-ai 网关）读 session 存储验证 —— 哪个模型服务了哪一轮，那里是唯一真相：
 
@@ -292,7 +292,7 @@ CCG 卡片通过官方 settings 表单写入当前 profile 的 patch。模型档
 
 ## 依赖要求
 
-- DeepSeek Harness `0.2.0-rc.2` 或 `0.2.1-alpha.2`（开发者预览版；不再支持旧 0.1.x）
+- DeepSeek Harness `0.2.0-rc.2`、`0.2.1-alpha.2` 或 `0.2.2-rc.5`（开发者预览版；不再支持旧 0.1.x）
 - 至少配置一个 provider 路由，且凭据已存进 harness（网页 **设置 › 模型** 页会写入）—— `apiKeyEnv` 没设的路由会在第一次请求时失败，而不是启动时
 - 人设需要 subagent provider 具备 `persona` 能力（默认的 `spawn` 具备）
 

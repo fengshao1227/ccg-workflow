@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        dsh-version: ['0.2.0-rc.2', '0.2.1-alpha.2']
+        dsh-version: ['0.2.0-rc.2', '0.2.1-alpha.2', '0.2.2-rc.5']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -34,7 +34,8 @@ jobs:
         run: >-
           npm install --prefix "$RUNNER_TEMP/dsh-runtime"
           --ignore-scripts --no-audit --no-fund
-          "@deepseek-ai/dsh@$DSH_VERSION" react@18.3.1 react-dom@18.3.1
+          "@deepseek-ai/dsh@$DSH_VERSION" "@deepseek-ai/dsh-client-ui-slots@$DSH_VERSION"
+          react@18.3.1 react-dom@18.3.1
       - name: Validate plugin contracts and syntax
         run: |
           cp -R dsh-ccg "$RUNNER_TEMP/dsh-plugin"
