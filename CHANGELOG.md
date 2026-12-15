@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [3.8.4] - 2026-12-15
+
+### 🐛 修复
+
+- **88API 注册链接换域名**：README 横幅、品牌名、注册链接和安装器的跳转都从 `88api.ai` 改为 `https://88api.net/sign-up?aff=hH2T`。原链接打开后停在 88api.ai，进不了注册页。
+
+---
+
 ## [3.8.3] - 2026-12-15
 
 ### 🔄 变更

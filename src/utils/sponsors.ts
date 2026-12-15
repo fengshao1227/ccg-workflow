@@ -54,7 +54,7 @@ export const SPONSORS: readonly SponsorGateway[] = [
   {
     id: '88api',
     name: '88API Token聚合平台',
-    signupUrl: 'https://88api.ai/sign-up?aff=hH2T',
+    signupUrl: 'https://88api.net/sign-up?aff=hH2T',
     anthropicBaseUrl: 'https://api.88api.net',
     tagline: {
       'zh-CN': '统一接口接入文本、图片、语音、视频模型，支持国际付款、可开发票',

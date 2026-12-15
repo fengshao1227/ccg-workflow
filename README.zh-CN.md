@@ -31,9 +31,9 @@
 
 ---
 
-[![88API Token聚合平台](assets/sponsors/88api.jpg)](https://88api.ai/sign-up?aff=hH2T)
+[![88API Token聚合平台](assets/sponsors/88api.jpg)](https://88api.net/sign-up?aff=hH2T)
 
-感谢 [88API Token聚合平台](https://88api.ai/sign-up?aff=hH2T) 赞助了本项目！88API 是一家由香港企业运营并且主要面向开发者、创作者与 AI 应用用户的一站式多模型 API 平台，通过统一接口接入文本、图片、语音和视频模型，覆盖 AI 编程、智能翻译、内容创作、配音、图像生成、视频生成等常见工作流。系统 Provider 中自由添加并切换，支持国际主流付款方式，可提供发票，提供企业级稳定服务。官网：[88api.net](https://88api.net)。通过[此注册链接](https://88api.ai/sign-up?aff=hH2T)注册即可开用。
+感谢 [88API Token聚合平台](https://88api.net/sign-up?aff=hH2T) 赞助了本项目！88API 是一家由香港企业运营并且主要面向开发者、创作者与 AI 应用用户的一站式多模型 API 平台，通过统一接口接入文本、图片、语音和视频模型，覆盖 AI 编程、智能翻译、内容创作、配音、图像生成、视频生成等常见工作流。系统 Provider 中自由添加并切换，支持国际主流付款方式，可提供发票，提供企业级稳定服务。官网：[88api.net](https://88api.net)。通过[此注册链接](https://88api.net/sign-up?aff=hH2T)注册即可开用。
 
 > 💡 88API 同时提供 Anthropic 原生兼容端点（`https://api.88api.net`），可直接作为 Claude Code 的 API 提供方 —— 运行 `npx ccg-workflow` 在 Step 1 选择 88API Token聚合平台，填入 Key 即可。
 
@@ -427,4 +427,4 @@ MIT
 
 ---
 
-v3.8.3 | [Issues](https://github.com/fengshao1227/ccg-workflow/issues) | [Contributing](./CONTRIBUTING.md)
+v3.8.4 | [Issues](https://github.com/fengshao1227/ccg-workflow/issues) | [Contributing](./CONTRIBUTING.md)

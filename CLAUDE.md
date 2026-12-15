@@ -2,7 +2,7 @@
 
 > [根目录](../CLAUDE.md) > **skills-v2**
 
-**Last Updated**: 2026-12-15 (v3.8.3)
+**Last Updated**: 2026-12-15 (v3.8.4)
 
 > ⚠ 本文档部分章节（如 Slash Commands 表的模型列）仍是 v2.x 的描述；计数、版本、目录树已在 v3.8.0 按仓库实际校正。下方变更记录保留 v3.x 修复轨迹，完整历史见 [CHANGELOG.md](./CHANGELOG.md)。
 
@@ -11,6 +11,9 @@
 ## 变更记录 (Changelog)
 
 > 完整变更历史请查看 [CHANGELOG.md](./CHANGELOG.md)
+
+### 2026-12-15 (v3.8.4)
+- 🐛 **88API 注册链接**：域名从 `88api.ai` 改为 `88api.net`，链接是 `https://88api.net/sign-up?aff=hH2T`，README 和安装器都用这一条。原链接打开后停在 88api.ai。⚠ 88API 注册和推广都走 `.net`，别再写回 `.ai`。
 
 ### 2026-12-15 (v3.8.3)
 - 🔄 **88API 换物料**：横幅改为 `assets/sponsors/88api.jpg`（1280×529，和其他家一样通栏显示），删掉方形 logo `88api.png`；`name` 改为「88API Token聚合平台」（CLI 中英文界面都显示这个名字）；`signupUrl` 和 README 链接统一为 `https://88api.ai/sign-up?aff=hH2T`，测试锁定这条链接；官网 `https://88api.net` 只写在 README 正文里。请求地址仍是 `https://api.88api.net`。
