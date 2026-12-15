@@ -2,7 +2,7 @@
 
 > [根目录](../CLAUDE.md) > **skills-v2**
 
-**Last Updated**: 2026-12-12 (v3.8.1)
+**Last Updated**: 2026-12-15 (v3.8.2)
 
 > ⚠ 本文档部分章节（如 Slash Commands 表的模型列）仍是 v2.x 的描述；计数、版本、目录树已在 v3.8.0 按仓库实际校正。下方变更记录保留 v3.x 修复轨迹，完整历史见 [CHANGELOG.md](./CHANGELOG.md)。
 
@@ -11,6 +11,9 @@
 ## 变更记录 (Changelog)
 
 > 完整变更历史请查看 [CHANGELOG.md](./CHANGELOG.md)
+
+### 2026-12-15 (v3.8.2)
+- ✨ **88API 赞助商**（ModelGo 之后，PackyCode / APIMart 保留）：`src/utils/sponsors.ts` 第二项，id `88api`，`ANTHROPIC_BASE_URL=https://api.88api.net`（**不带** `/v1`），Codex `base_url=https://api.88api.net/v1`。⚠ 环境变量名不能以数字开头，所以 `env_key` 是 `API88_API_KEY`，不是由 id 拼出来的。Codex 配置里写的是 `[model_providers.88api]`，codex-cli 0.170.0 的 `--strict-config` 已实测接受。README 用对方提供的 512×512 方形 logo（`assets/sponsors/88api.png`），用 `<img width="128">` 缩小显示；注册链接中英 README 和安装器都用 `?utm_source=ccg-workflow`。用假 key 请求 `/v1/messages`、`/v1/responses`、`/v1/chat/completions` 都返回 401（这是 new-api 网关），用真 key 的请求还没有验证过。
 
 ### 2026-12-12 (v3.8.1)
 - 🐛 **DSH 0.2.2 拒绝加载 dsh-ccg**：DSH 0.2.2 的 `dsh-app-boot` 加载插件前逐个检查 `@deepseek-ai/dsh-*` peer 范围，必须包含运行时版本；如果设了 `engines.dsh`，就只看它、不看 peers。不满足就提示「不兼容」，用户可以在 DSH 里承担风险强行豁免，豁免按 `包名@版本` 记录。修法：peer 上限 `<0.2.2-0` → `<0.2.3-0`，dsh-ccg 0.5.0 → 0.5.1，插件代码不变。⚠ **以后每支持一个 DSH 小版本，都要先在新版本上跑兼容测试，再改 peer 上限。**

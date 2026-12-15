@@ -31,6 +31,14 @@ Thanks to [ModelGo](https://modelgo.ai/?utm_source=ccg-workflow&utm_medium=spons
 
 ---
 
+<a href="https://88api.ai/?utm_source=ccg-workflow"><img src="assets/sponsors/88api.png" alt="88API" width="128"></a>
+
+Thanks to [88API](https://88api.ai/?utm_source=ccg-workflow) for sponsoring this project! 88API serves 90+ models through one API, with official Claude, GPT and Gemini channels and stable supply for coding workflows. The lineup covers Claude (Opus / Sonnet / Haiku), the GPT series, the Gemini series, DeepSeek, Qwen, GLM and Kimi, plus image and video models (GPT Image, Nano Banana, Seedance, Kling, Wan). [Sign up here](https://88api.ai/?utm_source=ccg-workflow) to get started.
+
+> 💡 88API also exposes an Anthropic-compatible endpoint, so it can serve as your API provider for Claude Code itself — run `npx ccg-workflow`, pick 88API at Step 1, and paste your key.
+
+---
+
 [![PackyCode](assets/sponsors/packycode.png)](https://www.packyapi.ai/register?aff=m21P)
 
 Thanks to [PackyCode](https://www.packyapi.ai/register?aff=m21P) for sponsoring this project! PackyCode is a stable, high-throughput API gateway for leading models — one domain, one key, automatic failover, 97% availability. Dedicated high-speed routes for Codex and Claude Code. Pay in RMB 1:1 with no FX markup or top-up fees; new users get a first-charge discount plus $1 in free credits, and eligible groups start from 20% of list price. [Sign up here](https://www.packyapi.ai/register?aff=m21P) to get started.
@@ -419,4 +427,4 @@ MIT
 
 ---
 
-v3.8.1 | [Issues](https://github.com/fengshao1227/ccg-workflow/issues) | [Contributing](./CONTRIBUTING.md)
+v3.8.2 | [Issues](https://github.com/fengshao1227/ccg-workflow/issues) | [Contributing](./CONTRIBUTING.md)

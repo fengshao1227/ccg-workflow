@@ -85,10 +85,16 @@ describe('SPONSORS registry', () => {
     expect(modelgo.codex.base_url).toBe('https://api.modelgo.ai/v1')
     expect(modelgo.codex.env_key).toBe('MODELGO_API_KEY')
     expect(modelgo.signupUrl).toContain('utm_content=install')
+
+    const api88 = getSponsor('88api')!
+    expect(api88.anthropicBaseUrl).toBe('https://api.88api.net')
+    expect(api88.codex.base_url).toBe('https://api.88api.net/v1')
+    expect(api88.codex.env_key).toBe('API88_API_KEY')
+    expect(api88.signupUrl).toContain('utm_source=ccg-workflow')
   })
 
-  it('lists ModelGo first and no longer offers x6.ai', () => {
-    expect(SPONSORS.map(s => s.id)).toEqual(['modelgo', 'apimart', 'packycode'])
+  it('lists ModelGo first, 88API second, and no longer offers x6.ai', () => {
+    expect(SPONSORS.map(s => s.id)).toEqual(['modelgo', '88api', 'apimart', 'packycode'])
     expect(getSponsor('x6ai')).toBeUndefined()
   })
 })

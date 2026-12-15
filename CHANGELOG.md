@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [3.8.2] - 2026-12-15
+
+### ✨ 新功能
+
+- **88API 赞助商**（排在 ModelGo 之后，PackyCode / APIMart 保留）：README 赞助区新增 88API；`init` Step 1 和菜单的 API 配置里可以选 88API，Base URL 自动填 `https://api.88api.net`，用户只需填 Key。选择接入 Codex 时注册 `[model_providers.88api]`：`base_url=https://api.88api.net/v1`，`env_key=API88_API_KEY`。和其他赞助商一样，只注册不启用，默认不切换 Codex 当前的 provider。
+
+---
+
 ## [3.8.1] - 2026-12-12
 
 > **升级须知**：DeepSeek Harness 用户更新后重新运行 `npx ccg-workflow@latest dsh install --profile <配置档>`，再重启 dsh。

@@ -31,6 +31,14 @@
 
 ---
 
+<a href="https://88api.ai/?utm_source=ccg-workflow"><img src="assets/sponsors/88api.png" alt="88API" width="128"></a>
+
+感谢 [88API](https://88api.ai/?utm_source=ccg-workflow) 赞助了本项目！88API 一个 API 接入 90+ 模型，提供 Claude、GPT、Gemini 官方渠道，为编程工作流稳定供应。模型覆盖 Claude（Opus / Sonnet / Haiku）、GPT 系列、Gemini 系列、DeepSeek、Qwen、GLM、Kimi，以及图像和视频模型（GPT Image、Nano Banana、Seedance、可灵、万相）。通过[此注册链接](https://88api.ai/?utm_source=ccg-workflow)注册即可开用。
+
+> 💡 88API 同时提供 Anthropic 原生兼容端点，可直接作为 Claude Code 的 API 提供方 —— 运行 `npx ccg-workflow` 在 Step 1 选择 88API，填入 Key 即可。
+
+---
+
 [![PackyCode](assets/sponsors/packycode.png)](https://www.packyapi.ai/register?aff=m21P)
 
 感谢 [PackyCode](https://www.packyapi.ai/register?aff=m21P) 赞助了本项目！PackyCode 是稳定、高效的 API 中转服务商，一句话接入主流大模型。统一域名、统一密钥、智能容灾切换，97% 可用性。人民币 1:1 充值，无汇率无手续费坑；新用户首充立享折扣 + $1 免费体验额度，多分组折扣低至 2 折起，提供专属 Codex / Claude Code 高速通道。通过[此注册链接](https://www.packyapi.ai/register?aff=m21P)注册即可开用。
@@ -419,4 +427,4 @@ MIT
 
 ---
 
-v3.8.1 | [Issues](https://github.com/fengshao1227/ccg-workflow/issues) | [Contributing](./CONTRIBUTING.md)
+v3.8.2 | [Issues](https://github.com/fengshao1227/ccg-workflow/issues) | [Contributing](./CONTRIBUTING.md)

@@ -52,6 +52,24 @@ export const SPONSORS: readonly SponsorGateway[] = [
     },
   },
   {
+    id: '88api',
+    name: '88API',
+    signupUrl: 'https://88api.ai/?utm_source=ccg-workflow',
+    anthropicBaseUrl: 'https://api.88api.net',
+    tagline: {
+      'zh-CN': '一个 API 接入 90+ 模型，Claude / GPT / Gemini 官方渠道',
+      en: '90+ models through one API, official Claude / GPT / Gemini channels',
+    },
+    getKeyNote: { 'zh-CN': '', en: '' },
+    codex: {
+      name: '88API',
+      base_url: 'https://api.88api.net/v1',
+      wire_api: 'responses',
+      // Env names cannot start with a digit, so the id is not reused here.
+      env_key: 'API88_API_KEY',
+    },
+  },
+  {
     id: 'apimart',
     name: 'APIMart',
     signupUrl: 'https://go.apimart.ai/gh-ccg-workflow',
