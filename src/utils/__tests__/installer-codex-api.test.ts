@@ -90,7 +90,7 @@ describe('SPONSORS registry', () => {
     expect(api88.anthropicBaseUrl).toBe('https://api.88api.net')
     expect(api88.codex.base_url).toBe('https://api.88api.net/v1')
     expect(api88.codex.env_key).toBe('API88_API_KEY')
-    expect(api88.signupUrl).toContain('utm_source=ccg-workflow')
+    expect(api88.signupUrl).toBe('https://88api.ai/sign-up?aff=hH2T')
   })
 
   it('lists ModelGo first, 88API second, and no longer offers x6.ai', () => {

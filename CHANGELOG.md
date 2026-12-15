@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [3.8.3] - 2026-12-15
+
+### 🔄 变更
+
+- **88API 换物料**：改用对方提供的正式横幅（`assets/sponsors/88api.jpg`，1280×529），替换原先的方形 logo；名称改为「88API Token聚合平台」；README 和安装器的注册链接都换成 `https://88api.ai/sign-up?aff=hH2T`；README 换上新的介绍，并附官网 88api.net。请求地址不变。
+
+---
+
 ## [3.8.2] - 2026-12-15
 
 ### ✨ 新功能

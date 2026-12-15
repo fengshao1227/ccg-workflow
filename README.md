@@ -31,11 +31,11 @@ Thanks to [ModelGo](https://modelgo.ai/?utm_source=ccg-workflow&utm_medium=spons
 
 ---
 
-<a href="https://88api.ai/?utm_source=ccg-workflow"><img src="assets/sponsors/88api.png" alt="88API" width="128"></a>
+[![88API Token聚合平台](assets/sponsors/88api.jpg)](https://88api.ai/sign-up?aff=hH2T)
 
-Thanks to [88API](https://88api.ai/?utm_source=ccg-workflow) for sponsoring this project! 88API serves 90+ models through one API, with official Claude, GPT and Gemini channels and stable supply for coding workflows. The lineup covers Claude (Opus / Sonnet / Haiku), the GPT series, the Gemini series, DeepSeek, Qwen, GLM and Kimi, plus image and video models (GPT Image, Nano Banana, Seedance, Kling, Wan). [Sign up here](https://88api.ai/?utm_source=ccg-workflow) to get started.
+Thanks to [88API Token Aggregation Platform](https://88api.ai/sign-up?aff=hH2T) for sponsoring this project! 88API is a one-stop multi-model API platform run by a Hong Kong company, built mainly for developers, creators and AI application users. One unified interface reaches text, image, voice and video models, covering common workflows such as AI coding, translation, content creation, voice-over, image generation and video generation. Add it as a provider in your tools and switch between them freely. Major international payment methods are accepted, invoices are available, and the service is enterprise-grade and stable. Website: [88api.net](https://88api.net). [Sign up here](https://88api.ai/sign-up?aff=hH2T) to get started.
 
-> 💡 88API also exposes an Anthropic-compatible endpoint, so it can serve as your API provider for Claude Code itself — run `npx ccg-workflow`, pick 88API at Step 1, and paste your key.
+> 💡 88API also exposes an Anthropic-compatible endpoint (`https://api.88api.net`), so it can serve as your API provider for Claude Code itself — run `npx ccg-workflow`, pick 88API Token聚合平台 at Step 1, and paste your key.
 
 ---
 
@@ -427,4 +427,4 @@ MIT
 
 ---
 
-v3.8.2 | [Issues](https://github.com/fengshao1227/ccg-workflow/issues) | [Contributing](./CONTRIBUTING.md)
+v3.8.3 | [Issues](https://github.com/fengshao1227/ccg-workflow/issues) | [Contributing](./CONTRIBUTING.md)

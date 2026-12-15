@@ -53,12 +53,12 @@ export const SPONSORS: readonly SponsorGateway[] = [
   },
   {
     id: '88api',
-    name: '88API',
-    signupUrl: 'https://88api.ai/?utm_source=ccg-workflow',
+    name: '88API Token聚合平台',
+    signupUrl: 'https://88api.ai/sign-up?aff=hH2T',
     anthropicBaseUrl: 'https://api.88api.net',
     tagline: {
-      'zh-CN': '一个 API 接入 90+ 模型，Claude / GPT / Gemini 官方渠道',
-      en: '90+ models through one API, official Claude / GPT / Gemini channels',
+      'zh-CN': '统一接口接入文本、图片、语音、视频模型，支持国际付款、可开发票',
+      en: 'one API for text, image, voice and video models, with international payments and invoices',
     },
     getKeyNote: { 'zh-CN': '', en: '' },
     codex: {
