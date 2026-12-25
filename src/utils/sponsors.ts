@@ -70,6 +70,23 @@ export const SPONSORS: readonly SponsorGateway[] = [
     },
   },
   {
+    id: 'apione',
+    name: 'APIONE',
+    signupUrl: 'https://apione.ai',
+    anthropicBaseUrl: 'https://api.apione.ai',
+    tagline: {
+      'zh-CN': '0 掺水、0 注入，支持 Claude / GPT / Gemini，兼容 Claude Code、Codex',
+      en: 'no model dilution or prompt injection; Claude, GPT and Gemini, works with Claude Code and Codex',
+    },
+    getKeyNote: { 'zh-CN': '', en: '' },
+    codex: {
+      name: 'APIONE',
+      base_url: 'https://api.apione.ai/v1',
+      wire_api: 'responses',
+      env_key: 'APIONE_API_KEY',
+    },
+  },
+  {
     id: 'apimart',
     name: 'APIMart',
     signupUrl: 'https://go.apimart.ai/gh-ccg-workflow',

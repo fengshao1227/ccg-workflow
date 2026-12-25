@@ -2,7 +2,7 @@
 
 > [根目录](../CLAUDE.md) > **skills-v2**
 
-**Last Updated**: 2026-12-15 (v3.8.4)
+**Last Updated**: 2026-12-25 (v3.8.5)
 
 > ⚠ 本文档部分章节（如 Slash Commands 表的模型列）仍是 v2.x 的描述；计数、版本、目录树已在 v3.8.0 按仓库实际校正。下方变更记录保留 v3.x 修复轨迹，完整历史见 [CHANGELOG.md](./CHANGELOG.md)。
 
@@ -11,6 +11,9 @@
 ## 变更记录 (Changelog)
 
 > 完整变更历史请查看 [CHANGELOG.md](./CHANGELOG.md)
+
+### 2026-12-25 (v3.8.5)
+- ✨ **APIONE 赞助商**（88API 之后）：`src/utils/sponsors.ts` 第三项，id `apione`，`ANTHROPIC_BASE_URL=https://api.apione.ai`（**不带** `/v1`），Codex `base_url=https://api.apione.ai/v1`（Responses），`env_key=APIONE_API_KEY`。地址和变量名取自 APIONE 官方文档。README 用对方给的 340×112 logo：原图是透明底黑字，在 GitHub 深色模式下看不见，所以另生成白字版 `apione-dark.png`，用 `<picture>` 按配色切换。注册链接英文 README 和安装器用 `https://apione.ai`，中文 README 用 `https://apione.ai/zh`；对方没给邀请链接，以后给了要替换。假 key 请求三个端点都返回 401，真 key 没验证过。
 
 ### 2026-12-15 (v3.8.4)
 - 🐛 **88API 注册链接**：域名从 `88api.ai` 改为 `88api.net`，链接是 `https://88api.net/sign-up?aff=hH2T`，README 和安装器都用这一条。原链接打开后停在 88api.ai。⚠ 88API 注册和推广都走 `.net`，别再写回 `.ai`。

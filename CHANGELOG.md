@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [3.8.5] - 2026-12-25
+
+### ✨ 新功能
+
+- **APIONE 赞助商**（88API 之后）：中英 README 加 logo 和介绍，logo 另备一张白色版给 GitHub 深色模式；安装器 Step 1 和菜单 API 配置新增 APIONE 选项。Claude Code 填 `https://api.apione.ai`，Codex 填 `https://api.apione.ai/v1`（Responses 协议），环境变量 `APIONE_API_KEY`。
+
 ## [3.8.4] - 2026-12-15
 
 ### 🐛 修复

@@ -91,10 +91,16 @@ describe('SPONSORS registry', () => {
     expect(api88.codex.base_url).toBe('https://api.88api.net/v1')
     expect(api88.codex.env_key).toBe('API88_API_KEY')
     expect(api88.signupUrl).toBe('https://88api.net/sign-up?aff=hH2T')
+
+    const apione = getSponsor('apione')!
+    expect(apione.anthropicBaseUrl).toBe('https://api.apione.ai')
+    expect(apione.codex.base_url).toBe('https://api.apione.ai/v1')
+    expect(apione.codex.env_key).toBe('APIONE_API_KEY')
+    expect(apione.signupUrl).toBe('https://apione.ai')
   })
 
-  it('lists ModelGo first, 88API second, and no longer offers x6.ai', () => {
-    expect(SPONSORS.map(s => s.id)).toEqual(['modelgo', '88api', 'apimart', 'packycode'])
+  it('lists ModelGo, 88API, APIONE first, and no longer offers x6.ai', () => {
+    expect(SPONSORS.map(s => s.id)).toEqual(['modelgo', '88api', 'apione', 'apimart', 'packycode'])
     expect(getSponsor('x6ai')).toBeUndefined()
   })
 })

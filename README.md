@@ -39,6 +39,14 @@ Thanks to [88API Token Aggregation Platform](https://88api.net/sign-up?aff=hH2T)
 
 ---
 
+<a href="https://apione.ai"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/sponsors/apione-dark.png"><img src="assets/sponsors/apione.png" alt="APIONE" width="340"></picture></a>
+
+Thanks to [APIONE](https://apione.ai) for sponsoring this project! Tired of watered-down models, injected prompts and unstable upstreams? APIONE guarantees zero dilution and zero prompt injection, serves Claude, GPT, Gemini and other mainstream models, and works with AI coding tools such as Claude Code and Codex. Relay operators and individual users are welcome to connect, with dedicated reseller pricing and better rates at higher volume. [Sign up here](https://apione.ai) to get started.
+
+> 💡 APIONE also exposes an Anthropic-compatible endpoint (`https://api.apione.ai`), so it can serve as your API provider for Claude Code itself — run `npx ccg-workflow`, pick APIONE at Step 1, and paste your key.
+
+---
+
 [![PackyCode](assets/sponsors/packycode.png)](https://www.packyapi.ai/register?aff=m21P)
 
 Thanks to [PackyCode](https://www.packyapi.ai/register?aff=m21P) for sponsoring this project! PackyCode is a stable, high-throughput API gateway for leading models — one domain, one key, automatic failover, 97% availability. Dedicated high-speed routes for Codex and Claude Code. Pay in RMB 1:1 with no FX markup or top-up fees; new users get a first-charge discount plus $1 in free credits, and eligible groups start from 20% of list price. [Sign up here](https://www.packyapi.ai/register?aff=m21P) to get started.
@@ -427,4 +435,4 @@ MIT
 
 ---
 
-v3.8.4 | [Issues](https://github.com/fengshao1227/ccg-workflow/issues) | [Contributing](./CONTRIBUTING.md)
+v3.8.5 | [Issues](https://github.com/fengshao1227/ccg-workflow/issues) | [Contributing](./CONTRIBUTING.md)

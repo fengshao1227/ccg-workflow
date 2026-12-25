@@ -98,7 +98,7 @@ export { getCurrentVersion, checkForUpdates, compareVersions } from './utils/ver
 
 ```
 Step 0: 语言选择（首次/已保存跳过）
-Step 1/4: API 提供方（官方 / 第三方 / ModelGo / 88API / APIMart / PackyCode 赞助商 / 跳过）
+Step 1/4: API 提供方（官方 / 第三方 / ModelGo / 88API / APIONE / APIMart / PackyCode 赞助商 / 跳过）
 Step 2/4: 模型路由（前端默认 antigravity、后端默认 codex，7 个后端可选）+ 每个选中后端的模型 / effort / 审查 effort（纯 Claude Code 不问）
 Step 3/4: MCP 工具多选（ace-tool ✓, context7 ✓, fast-context, grok-search, contextweaver, codegraph）
 Step 4/4: 性能模式（standard|lite）+ Impeccable 可选安装
