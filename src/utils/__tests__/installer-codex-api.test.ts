@@ -96,7 +96,7 @@ describe('SPONSORS registry', () => {
     expect(apione.anthropicBaseUrl).toBe('https://api.apione.ai')
     expect(apione.codex.base_url).toBe('https://api.apione.ai/v1')
     expect(apione.codex.env_key).toBe('APIONE_API_KEY')
-    expect(apione.signupUrl).toBe('https://apione.ai')
+    expect(apione.signupUrl).toBe('https://apione.ai/?source=ccg-workflow')
   })
 
   it('lists ModelGo, 88API, APIONE first, and no longer offers x6.ai', () => {

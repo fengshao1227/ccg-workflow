@@ -39,9 +39,9 @@
 
 ---
 
-<a href="https://apione.ai/zh"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/sponsors/apione-dark.png"><img src="assets/sponsors/apione.png" alt="APIONE" width="340"></picture></a>
+<a href="https://apione.ai/?source=ccg-workflow"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/sponsors/apione-dark.png"><img src="assets/sponsors/apione.png" alt="APIONE" width="340"></picture></a>
 
-感谢 [APIONE](https://apione.ai/zh) 对本项目的赞助！还在为模型掺水、提示词注入、上游不稳定而烦恼？APIONE 坚持 0 掺水、0 注入，支持 Claude、GPT、Gemini 等主流模型，兼容 Claude Code、Codex 等 AI 编程工具。欢迎各大中转站个人用户接入，提供专属代理价格，量大更优惠！通过[此注册链接](https://apione.ai/zh)注册即可开用。
+感谢 [APIONE](https://apione.ai/?source=ccg-workflow) 对本项目的赞助！还在为模型掺水、提示词注入、上游不稳定而烦恼？APIONE 坚持 0 掺水、0 注入，支持 Claude、GPT、Gemini 等主流模型，兼容 Claude Code、Codex 等 AI 编程工具。欢迎各大中转站个人用户接入，提供专属代理价格，量大更优惠！通过[此注册链接](https://apione.ai/?source=ccg-workflow)注册即可开用。
 
 > 💡 APIONE 同时提供 Anthropic 原生兼容端点（`https://api.apione.ai`），可直接作为 Claude Code 的 API 提供方 —— 运行 `npx ccg-workflow` 在 Step 1 选择 APIONE，填入 Key 即可。
 
@@ -435,4 +435,4 @@ MIT
 
 ---
 
-v3.8.5 | [Issues](https://github.com/fengshao1227/ccg-workflow/issues) | [Contributing](./CONTRIBUTING.md)
+v3.8.6 | [Issues](https://github.com/fengshao1227/ccg-workflow/issues) | [Contributing](./CONTRIBUTING.md)

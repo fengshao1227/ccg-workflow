@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [3.8.6] - 2026-12-26
+
+### 🔄 变更
+
+- **APIONE 专属链接**：中英 README 的 logo、正文链接和安装器的注册跳转统一改为 `https://apione.ai/?source=ccg-workflow`（APIONE 提供），中文 README 不再单独用 `/zh`。
+
 ## [3.8.5] - 2026-12-25
 
 ### ✨ 新功能

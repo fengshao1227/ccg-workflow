@@ -39,9 +39,9 @@ Thanks to [88API Token Aggregation Platform](https://88api.net/sign-up?aff=hH2T)
 
 ---
 
-<a href="https://apione.ai"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/sponsors/apione-dark.png"><img src="assets/sponsors/apione.png" alt="APIONE" width="340"></picture></a>
+<a href="https://apione.ai/?source=ccg-workflow"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/sponsors/apione-dark.png"><img src="assets/sponsors/apione.png" alt="APIONE" width="340"></picture></a>
 
-Thanks to [APIONE](https://apione.ai) for sponsoring this project! Tired of watered-down models, injected prompts and unstable upstreams? APIONE guarantees zero dilution and zero prompt injection, serves Claude, GPT, Gemini and other mainstream models, and works with AI coding tools such as Claude Code and Codex. Relay operators and individual users are welcome to connect, with dedicated reseller pricing and better rates at higher volume. [Sign up here](https://apione.ai) to get started.
+Thanks to [APIONE](https://apione.ai/?source=ccg-workflow) for sponsoring this project! Tired of watered-down models, injected prompts and unstable upstreams? APIONE guarantees zero dilution and zero prompt injection, serves Claude, GPT, Gemini and other mainstream models, and works with AI coding tools such as Claude Code and Codex. Relay operators and individual users are welcome to connect, with dedicated reseller pricing and better rates at higher volume. [Sign up here](https://apione.ai/?source=ccg-workflow) to get started.
 
 > 💡 APIONE also exposes an Anthropic-compatible endpoint (`https://api.apione.ai`), so it can serve as your API provider for Claude Code itself — run `npx ccg-workflow`, pick APIONE at Step 1, and paste your key.
 
@@ -435,4 +435,4 @@ MIT
 
 ---
 
-v3.8.5 | [Issues](https://github.com/fengshao1227/ccg-workflow/issues) | [Contributing](./CONTRIBUTING.md)
+v3.8.6 | [Issues](https://github.com/fengshao1227/ccg-workflow/issues) | [Contributing](./CONTRIBUTING.md)

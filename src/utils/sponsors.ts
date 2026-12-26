@@ -72,7 +72,7 @@ export const SPONSORS: readonly SponsorGateway[] = [
   {
     id: 'apione',
     name: 'APIONE',
-    signupUrl: 'https://apione.ai',
+    signupUrl: 'https://apione.ai/?source=ccg-workflow',
     anthropicBaseUrl: 'https://api.apione.ai',
     tagline: {
       'zh-CN': '0 掺水、0 注入，支持 Claude / GPT / Gemini，兼容 Claude Code、Codex',
